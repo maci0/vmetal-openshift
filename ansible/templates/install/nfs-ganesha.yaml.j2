@@ -1,8 +1,9 @@
 {# Optional RWX layer: treat the KVM host as an NFS storage appliance. An
-   NFS-Ganesha container runs on the host (scripts/nfs.sh) and exports a
-   disk-backed directory on the machine net. In-cluster, the nfs-subdir external
-   provisioner points at it and offers a ReadWriteMany StorageClass (nfs-rwx),
-   which lets CNV VMs live-migrate. Apply after the host appliance is up. #}
+   NFS-Ganesha container runs on the host (ansible/appliances/nfs.yml) and
+   exports a disk-backed directory on the machine net. In-cluster, the
+   nfs-subdir external provisioner points at it and offers a ReadWriteMany
+   StorageClass (nfs-rwx), which lets CNV VMs live-migrate. Apply after the
+   host appliance is up. #}
 ---
 apiVersion: v1
 kind: ServiceAccount

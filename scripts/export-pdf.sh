@@ -3,8 +3,8 @@
 # Renders mermaid blocks to PNG (mmdc), inlines them, then markdown -> HTML
 # (pandoc) -> PDF (headless chromium).
 #
-#   docs/export-pdf.sh                         # docs/architecture.md -> docs/architecture.pdf
-#   docs/export-pdf.sh README.md out.pdf
+#   scripts/export-pdf.sh                         # docs/architecture.md -> docs/architecture.pdf
+#   scripts/export-pdf.sh README.md out.pdf
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

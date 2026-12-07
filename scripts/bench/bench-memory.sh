@@ -16,6 +16,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+# shellcheck source=scripts/lib.sh
+source "$ROOT/scripts/lib.sh"
 CLUSTER="${1:-${CLUSTER:-cluster0}}"
 SECS="${BENCH_SECS:-60}"; KSM_SETTLE="${KSM_SETTLE:-90}"
 SQUEEZE_PCT="${SQUEEZE_PCT:-55}"
@@ -23,8 +26,6 @@ STRESS_IMG="${STRESS_IMG:-registry.access.redhat.com/ubi9/ubi:latest}"
 NS=vmetal-bench
 ZDEV=/dev/zram0; ZSYS=/sys/block/zram0
 
-die() { printf '\033[1;31m!!\033[0m %s\n' "$*" >&2; exit 1; }
-log() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 w()   { echo "$2" | sudo tee "$1" >/dev/null; }
 
 command -v oc >/dev/null || die "oc not found"

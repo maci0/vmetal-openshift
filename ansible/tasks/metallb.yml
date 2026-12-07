@@ -1,0 +1,63 @@
+---
+# Install MetalLB: operator manifest + L2 config, reduced to the subset both
+# entrypoints need (day2/operators.yml via op=metallb, appliances/metallb-bgp.yml
+# before the BGP peer). Requires `dir` and `kubeconfig` facts/vars; renders are
+# produced by lifecycle/generate-configs.yml (make configs).
+- name: Install the MetalLB operator
+  kubernetes.core.k8s:
+    src: "{{ dir }}/metallb-operator.yaml"
+    state: present
+    kubeconfig: "{{ kubeconfig }}"
+
+- name: Wait for the MetalLB controller deployment
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    namespace: metallb-system
+    name: metallb-operator-controller-manager
+    kubeconfig: "{{ kubeconfig }}"
+    wait: true
+    wait_condition: { type: Available, status: "True" }
+    wait_timeout: 300
+  register: metallb_rollout
+
+- name: Assert the MetalLB controller appeared
+  ansible.builtin.assert:
+    that: metallb_rollout.resources | default([]) | length > 0
+    fail_msg: "MetalLB operator deployment never appeared (check the Subscription / InstallPlan)."
+    quiet: true
+
+- name: Wait for the MetalLB CRDs
+  kubernetes.core.k8s_info:
+    api_version: apiextensions.k8s.io/v1
+    kind: CustomResourceDefinition
+    name: metallbs.metallb.io
+    kubeconfig: "{{ kubeconfig }}"
+  register: metallb_crd
+  until: metallb_crd.resources | length > 0
+  retries: 60
+  delay: 10
+
+- name: Apply the MetalLB instance
+  kubernetes.core.k8s:
+    src: "{{ dir }}/metallb-config.yaml"
+    state: present
+    kubeconfig: "{{ kubeconfig }}"
+  register: metallb_cfg
+  until: metallb_cfg is succeeded
+  retries: 30
+  delay: 10
+
+- name: Wait for the speaker DaemonSet
+  kubernetes.core.k8s_info:
+    kind: DaemonSet
+    namespace: metallb-system
+    name: speaker
+    kubeconfig: "{{ kubeconfig }}"
+  register: metallb_speaker
+  until: >-
+    metallb_speaker.resources | length > 0 and
+    (metallb_speaker.resources[0].status.desiredNumberScheduled | default(0) | int) > 0 and
+    (metallb_speaker.resources[0].status.numberReady | default(0)) ==
+    (metallb_speaker.resources[0].status.desiredNumberScheduled | default(-1))
+  retries: 30
+  delay: 10

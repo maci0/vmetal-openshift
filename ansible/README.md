@@ -34,7 +34,10 @@ tasks/
   preflight.yml        host gate: kvm, OVMF firmware, nested virt
   detect_ovmf.yml      locate OVMF firmware across distros
   container_runtime.yml resolve the docker/podman API socket (host appliances)
+  metallb.yml          install MetalLB (shared by day2/operators.yml and appliances/metallb-bgp.yml)
 
+files/
+  frr/daemons          static FRR daemons list (copied verbatim, not templated)
 templates/
   topology.yml.j2      the heart: derives the whole topology from group_vars
   libvirt/             network.xml.j2, domain.xml.j2

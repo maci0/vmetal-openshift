@@ -90,13 +90,21 @@
         kubeconfig: "{{ kubeconfig }}"
       when: op_catalog.stat.exists
 
+    # MetalLB has two entrypoints (this playbook and appliances/metallb-bgp.yml);
+    # install it via the shared task file and skip the generic flow below.
+    - name: Install MetalLB (shared with appliances/metallb-bgp.yml)
+      ansible.builtin.import_tasks: ../tasks/metallb.yml
+      when: op == 'metallb'
+
     - name: Install the operator
+      when: op != 'metallb'
       kubernetes.core.k8s:
         src: "{{ dir }}/{{ spec.operator }}"
         state: present
         kubeconfig: "{{ kubeconfig }}"
 
     - name: Wait for the operator CRD
+      when: op != 'metallb'
       kubernetes.core.k8s_info:
         api_version: apiextensions.k8s.io/v1
         kind: CustomResourceDefinition
@@ -117,7 +125,7 @@
         wait_condition: { type: Available, status: "True" }
         wait_timeout: 300
       register: rollout_dep
-      when: spec.rollout is defined
+      when: op != 'metallb' and spec.rollout is defined
 
     # k8s_info wait returns success with resources:[] if the Deployment was never
     # created (OLM stalled), so assert it actually exists.
@@ -126,7 +134,7 @@
         that: rollout_dep.resources | default([]) | length > 0
         fail_msg: "operator deployment {{ spec.rollout.namespace }}/{{ spec.rollout.name }} never appeared (check the Subscription / InstallPlan)."
         quiet: true
-      when: spec.rollout is defined
+      when: op != 'metallb' and spec.rollout is defined
 
     # Retry: the operator's admission webhook can lag the CRD right after install.
     # Skip a manifest that rendered empty (e.g. the CNV migration NAD with no
@@ -137,7 +145,7 @@
         state: present
         kubeconfig: "{{ kubeconfig }}"
       loop: "{{ spec.crs }}"
-      when: (lookup('file', dir ~ '/' ~ item, errors='ignore') | default('', true) | trim | length) > 0
+      when: op != 'metallb' and (lookup('file', dir ~ '/' ~ item, errors='ignore') | default('', true) | trim | length) > 0
       register: crapply
       until: crapply is succeeded
       retries: 30
@@ -154,14 +162,14 @@
         wait_condition: { type: "{{ spec.ready.condition }}", status: "True" }
         wait_timeout: 1800
       register: ready_cr
-      when: spec.ready is defined and spec.ready.condition is defined
+      when: op != 'metallb' and spec.ready is defined and spec.ready.condition is defined
 
     - name: Assert the CR appeared
       ansible.builtin.assert:
         that: ready_cr.resources | default([]) | length > 0
         fail_msg: "{{ spec.ready.kind }}/{{ spec.ready.name }} never appeared; the operator did not create it."
         quiet: true
-      when: spec.ready is defined and spec.ready.condition is defined
+      when: op != 'metallb' and spec.ready is defined and spec.ready.condition is defined
 
     - name: Wait for the CR's status.state to reach the ready value
       kubernetes.core.k8s_info:
@@ -176,7 +184,7 @@
         (cr.resources[0].status.state | default('')) == spec.ready.state_equals
       retries: 60
       delay: 10
-      when: spec.ready is defined and spec.ready.state_equals is defined
+      when: op != 'metallb' and spec.ready is defined and spec.ready.state_equals is defined
 
     - name: Wait for operand Deployment (e.g. MetalLB controller)
       kubernetes.core.k8s_info:
@@ -188,14 +196,14 @@
         wait_condition: { type: Available, status: "True" }
         wait_timeout: 600
       register: ready_dep
-      when: spec.ready_deploy is defined
+      when: op != 'metallb' and spec.ready_deploy is defined
 
     - name: Assert operand Deployment appeared
       ansible.builtin.assert:
         that: ready_dep.resources | default([]) | length > 0
         fail_msg: "operand deployment {{ spec.ready_deploy.namespace }}/{{ spec.ready_deploy.name }} never appeared."
         quiet: true
-      when: spec.ready_deploy is defined
+      when: op != 'metallb' and spec.ready_deploy is defined
 
     - name: Done
       ansible.builtin.debug:

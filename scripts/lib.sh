@@ -11,6 +11,10 @@ _VMETAL_LIB_SH=1
 
 die() { printf '\033[1;31m!!\033[0m %s\n' "$*" >&2; exit 1; }
 log() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mWARN\033[0m %s\n' "$*"; }
+
+# True when a command is on PATH (probe scripts such as check-prereqs).
+have() { command -v "$1" >/dev/null 2>&1; }
 
 # Scratch lives in the repo, not /tmp: /tmp is tmpfs on most hosts, so a multi-GiB
 # ISO staged there eats RAM and vanishes on reboot. Exporting TMPDIR redirects
@@ -73,7 +77,7 @@ resolve_openshift_install() {
 }
 
 # True when qemu:///system is reachable without sudo.
-have_libvirt_access() { [[ "$(id -u)" == 0 ]] || grep -qw libvirt < <(id -nG); }
+have_libvirt_access() { [[ "$(id -u)" == 0 ]] || grep -qw libvirt < <(id -nG 2>/dev/null); }
 
 # libvirt become flags used by ansible (skip sudo when already in the group).
 # Sets BECOME for the caller.

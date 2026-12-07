@@ -168,7 +168,7 @@
 
     - name: Copy FRR daemons file for the BGP peer
       ansible.builtin.copy:
-        src: "{{ playbook_dir | dirname }}/templates/frr/daemons"
+        src: "{{ playbook_dir | dirname }}/files/frr/daemons"
         dest: "{{ out_dir }}/{{ item.name }}/frr-daemons"
         mode: "0644"
       loop: "{{ topology }}"

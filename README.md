@@ -393,7 +393,7 @@ Makefile                  check / bootstrap / configs / iso / sushy / host-dns /
 scripts/                  bootstrap, install, install-upi, lab, mirror, check-prereqs, status, creds, workers-add/remove, approve-csrs, test-dns, lint, e2e, export-pdf
   build/                  build-iso, build-ignition, build-pxe
   bench/                  bench-memory, bench-zram-demo
-tools/                    memfill.py, plot-bench.py, render_md_mermaid.py
+tools/                    memfill.py, plot-bench.py, render_md_mermaid.py, render-diagrams.sh
 build/                    downloaded installer + built ISOs (git-ignored)
 certs/                    local TLS material for sushy (git-ignored)
 ansible/                  see ansible/README.md for the full map
@@ -401,8 +401,10 @@ ansible/                  see ansible/README.md for the full map
   lifecycle/              provision / teardown / render (setup, cleanup, generate-configs, sushy, bmc, host-dns, workers, dump-topology)
   day2/                   operators, adopt, optimize (post-install cluster + host)
   appliances/             haproxy, nfs, metallb-bgp (host containers, community.docker)
-  templates/              topology.yml.j2 + libvirt/ + install/ + sushy/
+  templates/              topology.yml.j2 + libvirt/ + install/ + sushy/ + frr/
   tasks/                  preflight, detect_ovmf, validate, container_runtime
+  files/                  frr/daemons (static, copied verbatim)
+hooks/                    qemu (libvirt hook, installed by day2/optimize.yml)
 tests/                    render_check (template + XML), parse_configs, examples_drift
 docs/                     architecture, requirements, ipi-vs-agent, fidelity, disconnected, variables, examples, memory-optimization, virtualization, resilience, cloud, threat model, troubleshooting
 pyproject.toml            ruff / black / mypy config for tools/ and tests/

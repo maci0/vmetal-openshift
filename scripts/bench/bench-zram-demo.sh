@@ -18,16 +18,16 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/lib.sh
+source "$ROOT/scripts/lib.sh"
 MIB="${DEMO_MIB:-8192}"
 HIGH_PCT="${HIGH_PCT:-30}"
 SETTLE="${SETTLE:-15}"
 KSM_WAIT="${KSM_WAIT:-60}"
 SCOPE=zram-demo.scope
 ZSYS=/sys/block/zram0
-PY="$ROOT/.venv/bin/python"; [[ -x "$PY" ]] || PY=python3
+resolve_python
 
-die() { printf '\033[1;31m!!\033[0m %s\n' "$*" >&2; exit 1; }
-log() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 w()   { echo "$2" | sudo tee "$1" >/dev/null; }
 mib() { echo $(( $1 / 1024 / 1024 )); }   # bytes -> MiB
 
@@ -51,7 +51,7 @@ w /proc/sys/vm/swappiness 100
 log "launching memfill: ${MIB} MiB in a transient scope"
 sudo systemd-run --scope --unit "$SCOPE" --quiet \
   -p MemoryHigh=infinity -p MemorySwapMax=infinity -p MemoryMax=infinity \
-  "$PY" "$ROOT/tools/memfill.py" --mib "$MIB" --seconds 0 &
+  "$PY" "${ROOT}/tools/memfill.py" --mib "$MIB" --seconds 0 &
 CG=""
 for _ in $(seq 1 30); do
   CG="$(systemctl show "$SCOPE" -p ControlGroup --value 2>/dev/null || true)"

@@ -22,7 +22,8 @@ CLUSTER="${1:-${CLUSTER:-cluster0}}"
 require_cluster_name "$CLUSTER"
 CLUSTER_DIR="$ROOT/clusters/$CLUSTER"
 BUILD="$ROOT/build"
-HTTP_PORT="${HTTP_PORT:-8099}"
+# Port comes from topology (pxe_http_port) after dump_topology; env HTTP_PORT overrides.
+HTTP_PORT="${HTTP_PORT:-}"
 IPXE_IMAGE="${IPXE_IMAGE:-fedora:42}"
 ARCH="${ARCH:-x86_64}"
 
@@ -44,6 +45,13 @@ install_dev="$(jq -r --arg c "$CLUSTER" '
   ( .upi_install_disk // ("/dev/" + .nodes[0].disks[0].target) )
 ' "$topo")"
 [[ -n "$install_dev" && "$install_dev" != "/dev/null" && "$install_dev" != "null" ]] || install_dev="/dev/sda"
+# Canonical PXE port from topology; env override must match dnsmasq dhcp-boot.
+topo_http_port="$(jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | .pxe_http_port' "$topo")"
+[[ -n "$topo_http_port" && "$topo_http_port" != "null" ]] || topo_http_port=8099
+if [[ -n "$HTTP_PORT" && "$HTTP_PORT" != "$topo_http_port" ]]; then
+  die "HTTP_PORT=$HTTP_PORT != topology pxe_http_port=$topo_http_port; set pxe_http_port in group_vars/all.yml (dnsmasq dhcp-boot uses it) or unset HTTP_PORT"
+fi
+HTTP_PORT="$topo_http_port"
 rm -f "$topo"
 multinode=false; grep -q '"role":"bootstrap"' <<<"$nodes_json" && multinode=true
 

@@ -67,6 +67,7 @@
   mode: {{ mode }}
   static_iso: {{ static_iso }}
   pxe: {{ pxe }}
+  pxe_http_port: {{ pxe_http_port | default(8099) }}
   disconnected: {{ disc }}
   mirror_registry: {{ mp3 }}.1:{{ mirror_registry_port | default(5000) }}
   api_vip: {{ api_vip }}

@@ -1,5 +1,9 @@
 # Ideas: more enterprise baremetal to simulate
 
+Status: proposals/backlog — none of the items below is shipped unless the
+linked implementation/doc says so. Last verified against `docs/fidelity.md`:
+2026-12-07.
+
 A backlog of higher-fidelity simulations that would make this single-host lab feel
 more like a real enterprise baremetal environment. What is already faithful (Redfish
 BMC, bonded NICs, VLAN trunks, jumbo MTU, VIPs, MetalLB L2/BGP, metal3, agent/IPI/UPI,

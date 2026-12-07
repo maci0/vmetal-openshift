@@ -110,7 +110,7 @@ Host packages (the rest is installed into a venv by `make bootstrap`):
   CPU `host-passthrough` so the virt extensions are exposed. Enable on the host:
   `echo 'options kvm_intel nested=1' | sudo tee /etc/modprobe.d/kvm-nested.conf`
   (`kvm_amd` on AMD), then reload the module or reboot
-* **Python 3** + [`uv`](https://astral.sh/uv), and `curl`, `jq`, `tar`, `openssl`
+* **Python 3.12** (pinned in `.python-version`; `uv venv --python 3.12`) + [`uv`](https://astral.sh/uv), and `curl`, `jq`, `tar`, `openssl`
 * a **pull secret** at `pull-secret.json` ([console.redhat.com](https://console.redhat.com/openshift/install/pull-secret))
 * optional: `pandoc` / `mmdc` / `chromium` (docs PDF); `oc` or `kubectl` (`make adopt`)
 
@@ -136,9 +136,10 @@ RAM does not):
 | IPI 3-node | 3 + bootstrap VM | ~114 GiB | ~68 GiB |
 | each extra worker | +1 | +~32 GiB | +~10 GiB |
 
-Defaults are 16 vCPU / 32 GiB / 128 + 1024 GiB (thin) per node; shrink via
-per-cluster `memory_mib` / `vcpus` / `disks`. Run **`make check`** to verify the
-host first. Full sizing in [docs/requirements.md](docs/requirements.md).
+Global defaults are 16 vCPU / 32 GiB / 128 + 1024 GiB (thin) per node; shrink via
+per-cluster `memory_mib` / `vcpus` / `disks` (the shipped `cluster0` sets per-role
+sizing). Run **`make check`** to verify the host first. Full sizing in
+[docs/requirements.md](docs/requirements.md) (canonical).
 
 ## 🚀 Quick start
 

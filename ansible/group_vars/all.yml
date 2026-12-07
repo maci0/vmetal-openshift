@@ -119,6 +119,10 @@ ocp_minor: ""
 sushy_port: 8000
 bmc_username: admin
 bmc_password: password
+# PXE HTTP port (UPI netboot): topology dnsmasq dhcp-boot + build-pxe/install-upi
+# scripts must agree. Scripts read pxe_http_port from topology JSON; env
+# HTTP_PORT overrides for the shell side only (keep them equal).
+pxe_http_port: 8099
 # IPI provisioning network: Disabled (virtual-media, simplest) or Managed (PXE).
 provisioning_network_mode: Disabled
 

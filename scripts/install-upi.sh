@@ -16,7 +16,8 @@ source "$ROOT/scripts/lib.sh"
 CLUSTER="${1:-${CLUSTER:-cluster0}}"
 require_cluster_name "$CLUSTER"
 acquire_lock "install-${CLUSTER}"
-HTTP_PORT="${HTTP_PORT:-8099}"
+# Port from topology pxe_http_port (dnsmasq dhcp-boot); env HTTP_PORT must match.
+HTTP_PORT="${HTTP_PORT:-}"
 
 resolve_ansible
 resolve_openshift_install
@@ -26,8 +27,8 @@ libvirt_become_args
 
 # Topology facts.
 topo="$(dump_topology)"
-IFS=$'\t' read -r MODE PXE BMC_HOST FQDN GW < <(
-  jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | [.mode, .pxe, .bmc_host, .fqdn, .machine_gateway] | @tsv' "$topo"
+IFS=$'\t' read -r MODE PXE BMC_HOST FQDN GW TOPO_HTTP_PORT < <(
+  jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | [.mode, .pxe, .bmc_host, .fqdn, .machine_gateway, (.pxe_http_port // 8099)] | @tsv' "$topo"
 ) || true
 mapfile -t ALL_VMS  < <(jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | .nodes[].fullname' "$topo")
 mapfile -t BOOT_VMS < <(jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | .nodes[] | select(.role=="bootstrap") | .fullname' "$topo")
@@ -36,6 +37,11 @@ rm -f "$topo"
 [[ -n "${FQDN:-}" ]] || die "cluster '$CLUSTER' not found in topology"
 [[ "$MODE" == "upi" ]] || die "cluster '$CLUSTER' is mode=$MODE; use make install (agent) or openshift-install create cluster (ipi)"
 is_pxe() { [[ "$PXE" == "True" || "$PXE" == "true" ]]; }
+[[ -n "${TOPO_HTTP_PORT:-}" && "$TOPO_HTTP_PORT" != "null" ]] || TOPO_HTTP_PORT=8099
+if is_pxe && [[ -n "$HTTP_PORT" && "$HTTP_PORT" != "$TOPO_HTTP_PORT" ]]; then
+  die "HTTP_PORT=$HTTP_PORT != topology pxe_http_port=$TOPO_HTTP_PORT; set pxe_http_port in group_vars/all.yml or unset HTTP_PORT"
+fi
+HTTP_PORT="${HTTP_PORT:-$TOPO_HTTP_PORT}"
 MULTINODE=false; [[ "${#BOOT_VMS[@]}" -gt 0 ]] && MULTINODE=true
 $MULTINODE && ! is_pxe && die "multi-node upi requires boot_via: pxe"
 

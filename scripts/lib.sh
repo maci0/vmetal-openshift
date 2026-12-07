@@ -34,6 +34,19 @@ if [[ -z "${SOURCE_DATE_EPOCH:-}" ]]; then
 fi
 export PYTHONHASHSEED="${PYTHONHASHSEED:-0}"
 
+# One live run per <name>: hold an flock for this process's lifetime so a
+# double-click / rerun cannot overlap the install (clear_install_artifacts,
+# setup.yml, BMC power actions) with itself. Kernel lock: a crashed holder
+# releases it, so a stale lock file never blocks a later resume. Fixed-size.
+acquire_lock() {
+  local name="${1:?lock name}"
+  command -v flock >/dev/null 2>&1 || die "flock required (util-linux) for run lock '$name'"
+  mkdir -p "$SCRATCH/locks"
+  exec 9>"$SCRATCH/locks/${name}.lock"
+  flock -n 9 || die "another '$name' run holds $SCRATCH/locks/${name}.lock (already running?)"
+  log "run lock '$name' held"
+}
+
 # CLUSTER names become paths, domain labels, and libvirt names.
 require_cluster_name() {
   local c="${1:-}"

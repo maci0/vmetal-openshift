@@ -29,6 +29,11 @@ mkdir -p "$BUILD_DIR" "$CERTS_DIR"
 log() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 
+# Download to a temp name, rename only on success: an interrupted run (Ctrl-C,
+# kill, network drop) must not leave a truncated artifact at the final path,
+# where the existence checks below would reuse it forever. Rerun-safe.
+fetch() { curl -fL --retry 3 -o "$1.tmp" "$2" && mv -f "$1.tmp" "$1"; }
+
 # --- 1. Python venv + deps ---
 if [[ ! -d .venv || -n "${FORCE:-}" ]]; then
   log "Creating Python venv (.venv)"
@@ -55,7 +60,7 @@ if [[ -x "$INSTALL_DIR/openshift-install" && -z "${FORCE:-}" ]]; then
 else
   if [[ ! -f "$TARBALL" || -n "${FORCE:-}" ]]; then
     log "Downloading openshift-install ($RELEASE_PATH, $ARCH)"
-    curl -fL --retry 3 -o "$TARBALL" "${MIRROR}/${RELEASE_PATH}/openshift-install-linux.tar.gz"
+    fetch "$TARBALL" "${MIRROR}/${RELEASE_PATH}/openshift-install-linux.tar.gz"
   else
     log "$TARBALL present, skipping download"
   fi
@@ -71,7 +76,7 @@ if [[ -x "$INSTALL_DIR/oc" && -z "${FORCE:-}" ]]; then
 else
   OC_TARBALL="$BUILD_DIR/openshift-client-linux.tar.gz"
   log "Downloading oc client ($RELEASE_PATH, $ARCH)"
-  curl -fL --retry 3 -o "$OC_TARBALL" "${MIRROR}/${RELEASE_PATH}/openshift-client-linux.tar.gz"
+  fetch "$OC_TARBALL" "${MIRROR}/${RELEASE_PATH}/openshift-client-linux.tar.gz"
   tar -xzf "$OC_TARBALL" -C "$INSTALL_DIR" oc
   chmod 0755 "$INSTALL_DIR/oc"
 fi
@@ -82,7 +87,7 @@ if [[ -x "$BUILD_DIR/coreos-installer" && -z "${FORCE:-}" ]]; then
   log "coreos-installer present"
 else
   log "Downloading coreos-installer ($ARCH)"
-  curl -fL --retry 3 -o "$BUILD_DIR/coreos-installer" \
+  fetch "$BUILD_DIR/coreos-installer" \
     "https://mirror.openshift.com/pub/openshift-v4/${ARCH}/clients/coreos-installer/latest/coreos-installer"
   chmod 0755 "$BUILD_DIR/coreos-installer"
 fi
@@ -94,7 +99,7 @@ if [[ -x "$INSTALL_DIR/oc-mirror" && -z "${FORCE:-}" ]]; then
 else
   OCM_TARBALL="$BUILD_DIR/oc-mirror.tar.gz"
   log "Downloading oc-mirror ($RELEASE_PATH, $ARCH)"
-  if curl -fL --retry 3 -o "$OCM_TARBALL" "${MIRROR}/${RELEASE_PATH}/oc-mirror.tar.gz"; then
+  if fetch "$OCM_TARBALL" "${MIRROR}/${RELEASE_PATH}/oc-mirror.tar.gz"; then
     tar -xzf "$OCM_TARBALL" -C "$INSTALL_DIR" oc-mirror && chmod 0755 "$INSTALL_DIR/oc-mirror"
   else
     warn "oc-mirror download failed (only needed for air-gapped operators; make mirror-operators)"

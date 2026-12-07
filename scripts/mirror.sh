@@ -27,6 +27,7 @@ else
   ACTION="${2:-release}"
 fi
 require_cluster_name "$CLUSTER"
+acquire_lock "mirror-${CLUSTER}"
 PORT="${MIRROR_PORT:-5000}"
 NAME="vmetal-mirror"
 CERTS="$ROOT/certs/mirror"

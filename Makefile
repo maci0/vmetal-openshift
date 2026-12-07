@@ -138,9 +138,13 @@ host-dns:
 	cd ansible && $(AP) lifecycle/host-dns.yml $(ANSIBLE_ARGS)
 
 up:
+	@mkdir -p .scratch/locks
+	@exec 9>.scratch/locks/install-$(CLUSTER).lock; flock -n 9 || { echo "!! another install/$(CLUSTER) run holds .scratch/locks/install-$(CLUSTER).lock" >&2; exit 1; }; \
 	cd ansible && $(AP) lifecycle/setup.yml $(ANSIBLE_ARGS)
 
 down:
+	@mkdir -p .scratch/locks
+	@exec 9>.scratch/locks/install-$(CLUSTER).lock; flock -n 9 || { echo "!! another install/$(CLUSTER) run holds .scratch/locks/install-$(CLUSTER).lock" >&2; exit 1; }; \
 	-./scripts/appliances-down.sh
 	cd ansible && $(AP) lifecycle/cleanup.yml $(ANSIBLE_ARGS)
 

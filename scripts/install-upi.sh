@@ -15,6 +15,7 @@ source "$ROOT/scripts/lib.sh"
 
 CLUSTER="${1:-${CLUSTER:-cluster0}}"
 require_cluster_name "$CLUSTER"
+acquire_lock "install-${CLUSTER}"
 HTTP_PORT="${HTTP_PORT:-8099}"
 
 resolve_ansible
@@ -59,7 +60,12 @@ if is_pxe; then
   log "Netbooting ${#ALL_VMS[@]} node(s) (UEFI PXE -> iPXE -> RHCOS live)"
   # Guests pull iPXE artifacts from the machine gateway, not loopback.
   start_http_server "$HTTP_PORT" "$ROOT/build" "${GW:-0.0.0.0}" "boot.ipxe"
-  for vm in "${ALL_VMS[@]}"; do "${VIRSH[@]}" start "$vm" >/dev/null 2>&1 || "${VIRSH[@]}" reset "$vm" >/dev/null 2>&1 || true; done
+  # Start only stopped VMs. A rerun (resume after a failure) must not reset a
+  # node that is already running/booting PXE: that would restart its install.
+  for vm in "${ALL_VMS[@]}"; do
+    [[ "$("${VIRSH[@]}" domstate "$vm" 2>/dev/null || true)" == "running" ]] && continue
+    "${VIRSH[@]}" start "$vm" >/dev/null 2>&1 || true
+  done
 else
   log "Serving the ISO + driving the BMC"
   grep -q RedfishVersion < <(curl -sk --max-time 5 "https://${BMC_HOST}:8000/redfish/v1/") \

@@ -11,6 +11,7 @@ source "$ROOT/scripts/lib.sh"
 
 CLUSTER="${1:-${CLUSTER:-cluster0}}"
 require_cluster_name "$CLUSTER"
+acquire_lock "install-${CLUSTER}"
 
 resolve_ansible
 require_oc

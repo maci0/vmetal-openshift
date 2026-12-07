@@ -12,6 +12,7 @@ source "$ROOT/scripts/lib.sh"
 
 CLUSTER="${1:-${CLUSTER:-cluster0}}"
 require_cluster_name "$CLUSTER"
+acquire_lock "install-${CLUSTER}"
 HTTP_PORT="${HTTP_PORT:-8099}"
 
 resolve_ansible

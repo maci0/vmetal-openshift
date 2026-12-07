@@ -68,11 +68,10 @@ else
 fi
 
 echo "== render + xmllint =="
-if command -v xmllint >/dev/null 2>&1; then
-  "$PY" tests/render_check.py
-else
-  skip "xmllint not installed"
-fi
+# Always run: render_check.py checks XML well-formedness via ElementTree even
+# without xmllint, so a missing xmllint must not skip the whole render check.
+"$PY" tests/render_check.py
+pass "topology renders valid (xmllint + ElementTree)"
 
 echo "== render install/agent configs =="
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT   # clean up even on early (set -e) exit

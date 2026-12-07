@@ -52,6 +52,14 @@ def main() -> None:
             missing.append(block.splitlines()[0] if block.strip() else "(empty)")
 
     print(f"checked {checked} block(s), skipped {skipped} illustrative")
+    if checked == 0:
+        # Vacuous pass: docs/examples.md lost all its concrete blocks (or every
+        # block became "illustrative"), so drift can no longer be detected.
+        print("FAIL: 0 concrete code blocks checked; examples drift check is vacuous")
+        sys.exit(1)
+    if not any(ln.strip() for ln in corpus_lines):
+        print("FAIL: corpus is empty; generated output produced nothing to drift against")
+        sys.exit(1)
     if missing:
         print("DRIFT: these doc blocks no longer match generated output:")
         for m in missing:

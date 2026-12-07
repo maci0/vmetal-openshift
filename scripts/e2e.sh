@@ -43,7 +43,13 @@ scripts/lint.sh >/dev/null && ok "lint"
 
 echo "== render topology =="
 TOPO="$(dump_topology)"
-clusters=$(jq 'length' "$TOPO"); ok "topology rendered ($clusters cluster(s))"
+clusters=$(jq 'length' "$TOPO")
+# A topology with no clusters/nodes would make every assert loop below pass
+# vacuously; fail loudly instead of reporting a green e2e.
+[[ "$clusters" -ge 1 ]] || fail "topology rendered 0 clusters"
+nodes=$(jq '[.[].nodes[]] | length' "$TOPO")
+[[ "$nodes" -ge 1 ]] || fail "topology rendered 0 nodes"
+ok "topology rendered ($clusters cluster(s), $nodes node(s))"
 
 echo "== provision =="
 provision; ok "lifecycle/setup.yml applied"
@@ -80,17 +86,21 @@ if command -v dig >/dev/null; then
   while IFS='|' read -r fqdn api ing gw; do
     for pair in "api.$fqdn=$api" "api-int.$fqdn=$api" "console-openshift-console.apps.$fqdn=$ing"; do
       rec=${pair%=*}; want=${pair#*=}
-      got=$(grep -m1 -E '^[0-9.]+$' < <(dig +short @"$gw" "$rec" 2>/dev/null) || true)
+      raw=$(dig +short @"$gw" "$rec" 2>/dev/null || true)
+      got=$(grep -m1 -E '^[0-9.]+$' <<<"$raw" || true)
       [[ "$got" == "$want" ]] || fail "DNS $rec @$gw -> '${got:-NXDOMAIN}', want $want"
     done
     ok "DNS ok for $fqdn (api=$api, ingress=$ing)"
   done < <(jq -r '.[] | "\(.fqdn)|\(.api_vip)|\(.ingress_vip)|\(.machine_gateway)"' "$TOPO")
 else
-  printf '\033[1;33mSKIP\033[0m dig not installed; DNS assertion skipped\n'
+  # DNS is a core topology property (VIPs), not optional: without dig the e2e
+  # would pass while never checking api/ingress resolution. Fail, do not skip.
+  fail "dig not installed; DNS assertion cannot run (install bind-utils/dnsutils)"
 fi
 
 echo "== sushy Redfish endpoint (optional) =="
-if grep -q RedfishVersion < <(curl -sk --max-time 5 "$SUSHY_URL/redfish/v1/"); then
+sushy_out=$(curl -sk --max-time 5 "$SUSHY_URL/redfish/v1/" || true)
+if grep -q RedfishVersion <<<"$sushy_out"; then
   ok "Redfish reachable at $SUSHY_URL"
 else
   printf '\033[1;33mSKIP\033[0m sushy-emulator not reachable at %s\n' "$SUSHY_URL"

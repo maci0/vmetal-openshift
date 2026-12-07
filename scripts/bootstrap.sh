@@ -8,7 +8,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$SCRIPT_DIR"
 
 # --- config (override via env) ---
-ARCH="${ARCH:-x86_64}"
+# Host must be x86_64: domain XML, OVMF paths and the RHCOS release image are
+# all x86_64-only. Probe instead of assuming, so aarch64 fails fast here
+# instead of with a confusing 404 from the mirror.
+ARCH="${ARCH:-$(uname -m)}"
+case "$ARCH" in
+  x86_64) ;;
+  *) echo "!! unsupported host architecture '$ARCH': this lab is x86_64-only" >&2; exit 1 ;;
+esac
 OCP_CHANNEL="${OCP_CHANNEL:-stable}"      # stable | latest | fast | candidate
 OCP_VERSION="${OCP_VERSION:-}"            # e.g. 4.16.7; empty = newest in channel
 BUILD_DIR="$SCRIPT_DIR/build"                # downloaded/generated artifacts

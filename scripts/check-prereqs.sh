@@ -16,6 +16,12 @@ bad()  { printf '\033[1;31mFAIL\033[0m %s\n' "$*"; fails=$((fails + 1)); }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 echo "== virtualization =="
+# Domain XML, OVMF paths and installer tarballs are all x86_64-only (see
+# ansible/templates/libvirt/domain.xml.j2, ansible/tasks/detect_ovmf.yml).
+case "$(uname -m)" in
+  x86_64) pass "host architecture x86_64" ;;
+  *) bad "unsupported host architecture '$(uname -m)': this lab is x86_64-only" ;;
+esac
 if [[ -w /dev/kvm ]]; then pass "/dev/kvm writable (hardware virtualization)"
 elif [[ -e /dev/kvm ]]; then warn "/dev/kvm exists but not writable (add user to kvm group)"
 else bad "/dev/kvm missing: enable VT-x/AMD-V, or you are in a VM without nested virt"; fi
@@ -89,7 +95,8 @@ echo "== firmware (OVMF / UEFI) =="
 ovmf_found=""
 for c in /usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd \
          /usr/share/edk2/ovmf/OVMF_CODE.secboot.fd /usr/share/edk2/ovmf/OVMF_CODE.fd \
-         /usr/share/OVMF/OVMF_CODE.secboot.fd /usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
+         /usr/share/OVMF/OVMF_CODE.secboot.fd \
+         /usr/share/OVMF/OVMF_CODE_4M.secboot.fd /usr/share/OVMF/OVMF_CODE_4M.fd \
          /usr/share/OVMF/OVMF_CODE.fd /usr/share/qemu/ovmf-x86_64-code.bin; do
   [[ -f "$c" ]] && { ovmf_found="$c"; break; }
 done

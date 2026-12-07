@@ -94,6 +94,10 @@ emulated.
 
 ## ✅ Prerequisites
 
+Host: **Linux x86_64 with systemd** (domain XML, OVMF paths and the RHCOS
+release image are x86_64-only; `make check` / `make bootstrap` fail fast on
+other architectures). No macOS/Windows/ARM host support (see TODO below).
+
 Host packages (the rest is installed into a venv by `make bootstrap`):
 
 * **libvirt + qemu-kvm** with hardware virtualization (`/dev/kvm`)

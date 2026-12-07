@@ -1,0 +1,7 @@
+# Shell scripts and the libvirt hook run on Linux hosts; CRLF breaks them
+# (bad interpreter). Force LF on checkout regardless of core.autocrlf.
+*.sh text eol=lf
+hooks/qemu text eol=lf
+Makefile text eol=lf
+tools/*.py text eol=lf
+tests/*.py text eol=lf

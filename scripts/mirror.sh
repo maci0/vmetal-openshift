@@ -31,7 +31,11 @@ PORT="${MIRROR_PORT:-5000}"
 NAME="vmetal-mirror"
 CERTS="$ROOT/certs/mirror"
 DATA="$ROOT/build/mirror/data"
-ARCH="${ARCH:-x86_64}"
+ARCH="${ARCH:-$(uname -m)}"
+case "$ARCH" in
+  x86_64) ;;
+  *) die "unsupported host architecture '$ARCH': this lab is x86_64-only" ;;
+esac
 
 resolve_ansible
 resolve_openshift_install

@@ -23,6 +23,7 @@ incompressible): it sets the rough compression ceiling (0.66 -> about 3x).
 
 import argparse
 import ctypes
+import ctypes.util
 import mmap
 import os
 import sys
@@ -42,7 +43,9 @@ def build_template(comp_frac: float) -> bytes:
 def madvise_mergeable(mm: mmap.mmap, length: int) -> None:
     """Mark the mapping MADV_MERGEABLE so KSM will actually scan it (else it ignores us)."""
     addr = ctypes.addressof(ctypes.c_char.from_buffer(mm))
-    libc = ctypes.CDLL("libc.so.6", use_errno=True)
+    # find_library, not a hardcoded libc.so.6: musl/Alpine libc is libc.musl-*.so.1.
+    libc_name = ctypes.util.find_library("c") or "libc.so.6"
+    libc = ctypes.CDLL(libc_name, use_errno=True)
     rc = libc.madvise(ctypes.c_void_p(addr), ctypes.c_size_t(length), MADV_MERGEABLE)
     if rc != 0:
         err = ctypes.get_errno()

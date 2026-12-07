@@ -21,7 +21,7 @@ esac
 [[ "$op" == "started" || "$op" == "reconnect" ]] || exit 0
 
 xml="$(cat)"
-mem_kib="$(printf '%s' "$xml" | grep -oP "(?<=<memory unit='KiB'>)[0-9]+" | head -1)"
+mem_kib="$(printf '%s' "$xml" | sed -n "s/.*<memory unit='KiB'>\([0-9][0-9]*\)<.*/\1/p" | head -1)"
 [[ -n "$mem_kib" ]] || exit 0
 pct="${VMETAL_MEM_HIGH_PCT:-60}"
 [[ "$pct" -gt 0 ]] || exit 0

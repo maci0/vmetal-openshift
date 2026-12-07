@@ -51,6 +51,9 @@ LSO on the storage network). Thin-provisioned, but plan real headroom in
 
 ## Host software
 
+Host: **Linux x86_64 with systemd** (domain XML, OVMF paths and the RHCOS
+release image are x86_64-only). No macOS/Windows/ARM host support.
+
 * libvirt + qemu-kvm, hardware virtualization (`/dev/kvm`)
 * OVMF (UEFI) firmware, auto-detected across distros
 * NetworkManager with the dnsmasq plugin (or systemd-resolved) for split-DNS

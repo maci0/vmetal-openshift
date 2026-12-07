@@ -23,6 +23,14 @@ networking:
   - 172.30.0.0/16
   machineNetwork:
   - cidr: {{ cluster.machine_cidr }}
+{% if cluster.mode == 'upi' and ntp_servers | default([]) %}
+{#   UPI has no agent-config, so NTP must ride install-config (the ignition
+     source); agent-mode clusters carry it in agent-config.yaml instead. #}
+additionalNTPSources:
+{% for s in ntp_servers %}
+- {{ s }}
+{% endfor %}
+{% endif %}
 platform:
 {% if cluster.sno or cluster.mode == 'upi' %}
 {#   upi is always platform: none (user-provided LB/DNS); so is single-node agent #}

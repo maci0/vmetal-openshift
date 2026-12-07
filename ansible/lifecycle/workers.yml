@@ -19,6 +19,9 @@
     cluster_name: cluster0
     worker_action: add
   tasks:
+    - name: Validate addressing scheme (same gate as setup/generate-configs)
+      ansible.builtin.import_tasks: ../tasks/validate.yml
+
     - name: Build topology from addressing scheme
       ansible.builtin.set_fact:
         topology: "{{ lookup('template', '../templates/topology.yml.j2') | from_yaml }}"

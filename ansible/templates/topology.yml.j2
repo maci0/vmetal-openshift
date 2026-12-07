@@ -21,6 +21,9 @@
 {%   set day2_count = c.day2_workers | default(0) | int %}
 {%   set sched = c.masters_schedulable | default(masters_schedulable) | string %}
 {%   set masters_sched = true if sched == 'True' or sched == 'true' else (false if sched == 'False' or sched == 'false' else (workers == 0)) %}
+{#   Per-cluster worker_disks overrides the global set (docs/variables.md) for
+     workers, schedulable masters, and day-2 workers; else per-cluster/global disks. #}
+{%   set eff_worker_disks = c.worker_disks if c.worker_disks is defined else (worker_disks if worker_disks is defined else none) %}
 {%   set machine_cidr = networks.machine.cidr | replace('{c}', ci | string) %}
 {%   set mp3 = machine_cidr.split('/')[0].rsplit('.', 1)[0] %}
 {%   set api_o = c.api_vip_offset | default(api_vip_offset) | int %}
@@ -175,7 +178,7 @@
       vcpus: {{ node_cpu }}
 {#     Workload-running nodes (workers, and schedulable masters on SNO/compact) get
        the dedicated storage disk for LVMS/ODF; non-schedulable masters do not. #}
-{%     set node_disks = worker_disks if (((role == 'worker') or (role == 'master' and masters_sched)) and worker_disks is defined) else (c.disks | default(default_disks)) %}
+{%     set node_disks = eff_worker_disks if (((role == 'worker') or (role == 'master' and masters_sched)) and eff_worker_disks is not none) else (c.disks | default(default_disks)) %}
 {#     A bond attaches to this node if it has no role restriction, or the node's
        role is listed, or it is a schedulable control-plane node (runs workloads)
        and the bond is for workers. Non-schedulable masters skip the data-plane
@@ -290,7 +293,7 @@
 {%       endif %}
 {%     endfor %}
       disks:
-{%     for d in (worker_disks | default(c.disks | default(default_disks))) %}
+{%     for d in (eff_worker_disks if eff_worker_disks is not none else (c.disks | default(default_disks))) %}
         - { suffix: {{ d.suffix }}, capacity_gib: {{ d.capacity_gib }}, target: {{ d.target }} }
 {%     endfor %}
 {%   endfor %}

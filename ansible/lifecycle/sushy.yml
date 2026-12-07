@@ -22,6 +22,9 @@
     sushy_conf: "{{ playbook_dir | dirname | dirname }}/sushy/conf.py"
 
   tasks:
+    - name: Validate addressing scheme (same gate as setup/generate-configs)
+      ansible.builtin.import_tasks: ../tasks/validate.yml
+
     - name: Detect OVMF firmware (for the UEFI boot loader map)
       ansible.builtin.import_tasks: ../tasks/detect_ovmf.yml
 

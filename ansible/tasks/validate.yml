@@ -165,14 +165,34 @@
   ansible.builtin.assert:
     that:
       - (item.subnet_index | default(idx) | int) >= 0
-      - (item.subnet_index | default(idx) | int) <= 255
+      - (item.subnet_index | default(idx) | int) <= 155
     fail_msg: >-
-      cluster '{{ item.name }}': subnet_index must be 0..255 (got
-      {{ item.subnet_index | default(idx) }}); MAC and IP derivation use a single octet.
+      cluster '{{ item.name }}': subnet_index must be 0..155 (got
+      {{ item.subnet_index | default(idx) }}); the MetalLB BGP pool is
+      198.51.{100+ci}.0/24, so 100+ci must also fit a single octet.
     quiet: true
   loop: "{{ clusters }}"
   loop_control:
     index_var: idx
+    label: "{{ item.name }}"
+
+- name: Validate node IPs fit below the DHCP pool and in a single octet
+  ansible.builtin.assert:
+    that:
+      - (node_ip_offset | int) + (item.control_plane | default(control_plane_count_default) | int)
+        + (item.workers | default(0) | int) + (item.day2_workers | default(0) | int) - 1 < (dhcp_pool_start | int)
+      - (node_ip_offset | int) + (item.control_plane | default(control_plane_count_default) | int)
+        + (item.workers | default(0) | int) + (item.day2_workers | default(0) | int) - 1 <= 254
+    fail_msg: >-
+      cluster '{{ item.name }}': node IPs (.{{ node_ip_offset }} upward, one per
+      control-plane/worker/day2 worker) would reach .{{ (node_ip_offset | int)
+      + (item.control_plane | default(control_plane_count_default) | int)
+      + (item.workers | default(0) | int) + (item.day2_workers | default(0) | int) - 1 }},
+      colliding with the DHCP pool starting at .{{ dhcp_pool_start }} (or exceeding
+      .254). Reduce the node count or lower node_ip_offset / dhcp_pool_start.
+    quiet: true
+  loop: "{{ clusters }}"
+  loop_control:
     label: "{{ item.name }}"
 
 - name: Validate VIP offsets do not collide with node IPs or each other

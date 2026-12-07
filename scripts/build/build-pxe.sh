@@ -37,9 +37,6 @@ mkdir -p "$BUILD/tftp" "$BUILD/$CLUSTER"
 topo="$(dump_topology)"
 gw="$(jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | .machine_gateway' "$topo")"
 [[ -n "$gw" && "$gw" != null ]] || die "could not resolve machine_gateway for '$CLUSTER'"
-# Prefer topology pxe_http_port if ever exported; fall back to HTTP_PORT.
-pxe_port="$(jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | .pxe_http_port // empty' "$topo" 2>/dev/null || true)"
-[[ -n "${pxe_port:-}" ]] && HTTP_PORT="$pxe_port"
 nodes_json="$(jq -c --arg c "$CLUSTER" '[.[] | select(.name==$c) | .nodes[] | {mac, role}]' "$topo")"
 # install device: per-cluster override, else first node's OS disk target
 install_dev="$(jq -r --arg c "$CLUSTER" '

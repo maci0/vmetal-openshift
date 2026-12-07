@@ -22,7 +22,6 @@ resolve_openshift_install
 resolve_virsh
 command -v jq >/dev/null || die "jq required"
 libvirt_become_args
-ap() { ( cd "$ROOT/ansible" && "$AP" "$@" ); }
 
 # Topology facts.
 topo="$(dump_topology)"
@@ -63,7 +62,7 @@ if is_pxe; then
   for vm in "${ALL_VMS[@]}"; do "${VIRSH[@]}" start "$vm" >/dev/null 2>&1 || "${VIRSH[@]}" reset "$vm" >/dev/null 2>&1 || true; done
 else
   log "Serving the ISO + driving the BMC"
-  curl -sk --max-time 5 "https://${BMC_HOST}:8000/redfish/v1/" | grep -q RedfishVersion \
+  grep -q RedfishVersion < <(curl -sk --max-time 5 "https://${BMC_HOST}:8000/redfish/v1/") \
     || die "sushy Redfish not reachable at ${BMC_HOST}:8000. Start it: make sushy-install"
   iso="upi_image_${CLUSTER}.iso"
   start_http_server "$HTTP_PORT" "$ROOT/build" "127.0.0.1" "$iso"

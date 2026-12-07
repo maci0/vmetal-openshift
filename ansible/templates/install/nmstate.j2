@@ -40,12 +40,6 @@ interfaces:
     mode: {{ mode }}
     options:
       miimon: "100"
-{% if mode == '802.3ad' %}
-      lacp_rate: fast
-      xmit_hash_policy: layer3+4
-{% elif mode == 'balance-xor' %}
-      xmit_hash_policy: layer3+4
-{% endif %}
     port:
 {% for p in ports %}
     - {{ p }}

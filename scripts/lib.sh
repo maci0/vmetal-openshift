@@ -53,11 +53,13 @@ resolve_ansible() {
   resolve_python
 }
 
-# Prefer the bootstrapped client, then a versioned fallback, then PATH.
+# Run a playbook from ansible/ (where ansible.cfg + inventory live). AP must be set.
+ap() { ( cd "$ROOT/ansible" && "$AP" "$@" ); }
+
+# Prefer the bootstrapped client, then PATH.
 # Sets OC; returns 1 when no client exists (use require_oc to make that fatal).
 resolve_oc() {
   OC="${ROOT}/build/openshift-install/oc"
-  [[ -x "$OC" ]] || OC="${ROOT}/build/oc422/oc"
   [[ -x "$OC" ]] || OC="$(command -v oc || true)"
   [[ -n "${OC:-}" && -x "$OC" ]]
 }
@@ -118,9 +120,6 @@ clear_install_artifacts() {
 # Start a short-lived HTTP server for ISO/PXE artifacts. Binds to 127.0.0.1 for
 # Redfish/virtual-media; pass bind=0.0.0.0 or a gateway IP for PXE guests.
 # Sets http_pid; caller should trap kill.
-HTTP_START_GRACE_S=0.3     # let the process bind (or fail) before we check it
-HTTP_PROBE_TRIES=10        # 1s apart, so ~10s for the artifact to be servable
-HTTP_PROBE_TIMEOUT_S=3
 start_http_server() {
   local port="${1:?port}"
   local dir="${2:?dir}"
@@ -129,8 +128,8 @@ start_http_server() {
   "$PY" -m http.server "$port" --bind "$bind" --directory "$dir" \
     >"$SCRATCH/iso-http.log" 2>&1 &
   http_pid=$!
-  # Give the process a moment; die if it exited (bind failure / bad dir).
-  sleep "$HTTP_START_GRACE_S"
+  # Give the process a moment to bind (or fail); die if it exited.
+  sleep 0.3
   kill -0 "$http_pid" 2>/dev/null \
     || die "HTTP server failed to start on ${bind}:${port} (see $SCRATCH/iso-http.log)"
   if [[ -n "$probe" ]]; then
@@ -140,8 +139,8 @@ start_http_server() {
       url="http://${bind}:${port}/${probe}"
     fi
     local _
-    for _ in $(seq 1 "$HTTP_PROBE_TRIES"); do
-      curl -fsS --max-time "$HTTP_PROBE_TIMEOUT_S" -o /dev/null "$url" && return 0
+    for _ in $(seq 1 10); do
+      curl -fsS --max-time 3 -o /dev/null "$url" && return 0
       kill -0 "$http_pid" 2>/dev/null || die "HTTP server died (see $SCRATCH/iso-http.log)"
       sleep 1
     done

@@ -21,7 +21,6 @@ kubeconfig="$ROOT/clusters/$CLUSTER/auth/kubeconfig"
 export KUBECONFIG="$kubeconfig"
 
 libvirt_become_args
-ap() { ( cd "$ROOT/ansible" && "$AP" "$@" ); }
 
 topo="$(dump_topology)"
 mapfile -t WORKERS < <(jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | .day2_workers[].fullname' "$topo")

@@ -80,7 +80,7 @@ if command -v dig >/dev/null; then
   while IFS='|' read -r fqdn api ing gw; do
     for pair in "api.$fqdn=$api" "api-int.$fqdn=$api" "console-openshift-console.apps.$fqdn=$ing"; do
       rec=${pair%=*}; want=${pair#*=}
-      got=$(dig +short @"$gw" "$rec" 2>/dev/null | grep -m1 -E '^[0-9.]+$' || true)
+      got=$(grep -m1 -E '^[0-9.]+$' < <(dig +short @"$gw" "$rec" 2>/dev/null) || true)
       [[ "$got" == "$want" ]] || fail "DNS $rec @$gw -> '${got:-NXDOMAIN}', want $want"
     done
     ok "DNS ok for $fqdn (api=$api, ingress=$ing)"
@@ -90,7 +90,7 @@ else
 fi
 
 echo "== sushy Redfish endpoint (optional) =="
-if curl -sk --max-time 5 "$SUSHY_URL/redfish/v1/" | grep -q RedfishVersion; then
+if grep -q RedfishVersion < <(curl -sk --max-time 5 "$SUSHY_URL/redfish/v1/"); then
   ok "Redfish reachable at $SUSHY_URL"
 else
   printf '\033[1;33mSKIP\033[0m sushy-emulator not reachable at %s\n' "$SUSHY_URL"

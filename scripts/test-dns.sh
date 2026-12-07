@@ -20,7 +20,7 @@ fi
 echo "Testing DNS resolution for ${CLUSTER_NAME}.${BASE_DOMAIN}"
 for name in "${names[@]}"; do
   if command -v dig >/dev/null 2>&1; then
-    if dig "${dig_args[@]}" +short "${name}" | grep -qE '^[0-9]+'; then
+    if grep -qE '^[0-9]+' < <(dig "${dig_args[@]}" +short "${name}"); then
       echo "OK  ${name}"
     else
       echo "FAIL ${name}"

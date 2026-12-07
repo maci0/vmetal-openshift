@@ -39,7 +39,7 @@ esac
 
 resolve_ansible
 resolve_openshift_install
-OC="$ROOT/build/oc422/oc"; [[ -x "$OC" ]] || OC="$ROOT/build/openshift-install/oc"; [[ -x "$OC" ]] || OC="$(command -v oc || true)"
+resolve_oc || OC=""
 # This script stays bash (the registry container is not split into a playbook)
 # because its main job, `oc adm release mirror`, has no Ansible module. The CLI is
 # docker/podman compatible for `run`. The host appliances that are pure containers
@@ -70,7 +70,7 @@ REG="${GW}:${PORT}"
 need_cert=false
 if [[ ! -s "$CERTS/cert.pem" || ! -s "$CERTS/key.pem" || ! -s "$CERTS/ca.pem" ]]; then
   need_cert=true
-elif ! openssl x509 -in "$CERTS/cert.pem" -noout -ext subjectAltName 2>/dev/null | grep -q "IP Address:${GW}"; then
+elif ! grep -q "IP Address:${GW}" < <(openssl x509 -in "$CERTS/cert.pem" -noout -ext subjectAltName 2>/dev/null); then
   log "Mirror cert SAN missing $GW; regenerating"
   need_cert=true
 fi
@@ -84,8 +84,8 @@ if $need_cert; then
 fi
 
 # Start (or restart) the registry on the host network.
-if ! "$ENGINE" ps --filter "name=^/${NAME}$" --filter status=running --format '{{.Names}}' 2>/dev/null | grep -qx "$NAME" \
-   && ! "$ENGINE" ps --filter "name=$NAME" --filter status=running --format '{{.Names}}' | grep -qx "$NAME"; then
+if ! grep -qx "$NAME" < <("$ENGINE" ps --filter "name=^/${NAME}$" --filter status=running --format '{{.Names}}' 2>/dev/null) \
+   && ! grep -qx "$NAME" < <("$ENGINE" ps --filter "name=$NAME" --filter status=running --format '{{.Names}}'); then
   mkdir -p "$DATA"
   "$ENGINE" rm -f "$NAME" >/dev/null 2>&1 || true
   log "Starting mirror registry ($REG)"

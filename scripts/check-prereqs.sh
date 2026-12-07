@@ -69,7 +69,7 @@ if have virsh && virsh -c qemu:///system version >/dev/null 2>&1; then
 else
   warn "cannot reach qemu:///system without sudo (add user to the libvirt group, or use sudo / -K)"
 fi
-if id -nG 2>/dev/null | grep -qw libvirt || [[ "$(id -u)" == 0 ]]; then
+if grep -qw libvirt < <(id -nG 2>/dev/null) || [[ "$(id -u)" == 0 ]]; then
   pass "user in libvirt group (or root)"
 else
   warn "user not in libvirt group: ansible needs -K or use_become=true"
@@ -126,7 +126,7 @@ if [[ -n "$AP" ]]; then
   pass "ansible-playbook ($AP)"
   galaxy="${AP%ansible-playbook}ansible-galaxy"
   for col in community.libvirt community.general kubernetes.core community.docker; do
-    if "$galaxy" collection list 2>/dev/null | grep -q "$col"; then pass "collection $col"
+    if grep -q "$col" < <("$galaxy" collection list 2>/dev/null); then pass "collection $col"
     else warn "collection $col missing (run scripts/bootstrap.sh or ansible-galaxy install -r)"; fi
   done
   # The modules import these python libs from the same venv (see group_vars/local.yml):

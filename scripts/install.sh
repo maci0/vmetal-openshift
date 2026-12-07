@@ -19,7 +19,6 @@ resolve_openshift_install
 command -v jq >/dev/null || die "jq required"
 
 libvirt_become_args
-ap() { ( cd "$ROOT/ansible" && "$AP" "$@" ); }
 
 log "Building discovery ISO"
 ./scripts/build/build-iso.sh "$CLUSTER"      # dies for IPI/UPI clusters with guidance
@@ -41,7 +40,7 @@ if [[ "$STATIC_ISO" == "true" || "$STATIC_ISO" == "True" ]]; then
   log "boot_via=iso: VMs are booting the attached ISO"
 else
   log "boot_via=redfish: serving ISO + driving the BMC"
-  curl -sk --max-time 5 "https://${BMC_HOST}:8000/redfish/v1/" | grep -q RedfishVersion \
+  grep -q RedfishVersion < <(curl -sk --max-time 5 "https://${BMC_HOST}:8000/redfish/v1/") \
     || die "sushy Redfish not reachable at ${BMC_HOST}:8000. Start it: make sushy-install"
   trap 'kill "${http_pid:-}" 2>/dev/null || true' EXIT
   # Redfish virtual media is fetched by sushy on the host -> bind loopback only.

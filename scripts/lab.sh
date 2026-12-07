@@ -20,7 +20,6 @@ resolve_ansible
 resolve_openshift_install
 command -v jq >/dev/null || die "jq required"
 libvirt_become_args
-ap() { ( cd "$ROOT/ansible" && "$AP" "$@" ); }
 
 topo="$(dump_topology)"
 trap 'rm -f "$topo"' EXIT

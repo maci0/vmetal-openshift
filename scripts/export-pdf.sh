@@ -43,7 +43,7 @@ CSS
 
 # --embed-resources is newer pandoc; fall back to --self-contained.
 EMBED="--embed-resources"
-pandoc --help 2>/dev/null | grep -q -- '--embed-resources' || EMBED="--self-contained"
+grep -q -- '--embed-resources' < <(pandoc --help 2>/dev/null) || EMBED="--self-contained"
 pandoc "$WORK/patched.md" -o "$WORK/doc.html" --standalone $EMBED \
   --resource-path="$(dirname "$SRC"):$ROOT" \
   --css "$WORK/style.css" --metadata title="$(basename "${SRC%.md}")"

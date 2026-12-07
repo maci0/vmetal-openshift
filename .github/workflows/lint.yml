@@ -6,23 +6,35 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Pin locale/timezone for deterministic sort/render output (see scripts/lib.sh).
+env:
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  # SOURCE_DATE_EPOCH set below from HEAD commit time.
+
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set SOURCE_DATE_EPOCH from HEAD commit
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
 
       - uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.12"
+          version: "0.13.10"
 
       - name: System tools
         run: sudo apt-get update && sudo apt-get install -y shellcheck libxml2-utils jq
 
-      # setup-uv with python-version already created and activated .venv.
+      # setup-uv creates .venv from .python-version (3.12); DEV deps mirror
+      # requirements-dev.txt which pins ansible-lint/yamllint + transitives.
       - name: Ansible deps
         run: |
-          uv pip install ansible-core ansible-lint yamllint jinja2 pyyaml
+          uv pip install --python .venv/bin/python -r requirements.txt -r requirements-dev.txt
           ./.venv/bin/ansible-galaxy collection install -r ansible/requirements.yml
 
       - name: make lint

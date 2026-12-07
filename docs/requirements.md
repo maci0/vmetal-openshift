@@ -59,7 +59,7 @@ release image are x86_64-only). No macOS/Windows/ARM host support.
 * NetworkManager with the dnsmasq plugin (or systemd-resolved) for split-DNS
 * `nmstate` (provides `nmstatectl`), required to build an agent ISO with static /
   bonded networking; not pip-installable, use the distro/AUR package
-* Python 3 + [`uv`](https://astral.sh/uv); `curl`, `jq`, `tar`, `openssl`
+* Python 3.12 (pinned in `.python-version`; `uv venv --python 3.12`) + [`uv`](https://astral.sh/uv); `curl`, `jq`, `tar`, `openssl`; Python deps pinned in `requirements.txt` / `requirements-dev.txt`
 * `ansible-core` + the `community.libvirt` / `community.general` / `kubernetes.core`
   / `community.docker` collections, with the `libvirt-python` / `kubernetes` /
   `docker` / `lxml` python libs (all installed into the venv by bootstrap)

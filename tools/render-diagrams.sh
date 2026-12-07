@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-MMDC="$(command -v mmdc || echo 'bunx @mermaid-js/mermaid-cli')"
+MMDC="$(command -v mmdc || echo 'bunx @mermaid-js/mermaid-cli@12.2.0')"
 n=0
 for m in docs/diagrams/*.mmd; do
   base="${m%.mmd}"

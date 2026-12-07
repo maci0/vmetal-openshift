@@ -56,10 +56,12 @@ fi
 
 echo "== python (ruff / black / mypy) =="
 if command -v uv >/dev/null 2>&1; then
-  # uvx, not the venv: these are dev gates, not runtime deps of the lab.
-  uvx ruff check tools tests
-  uvx black --check --quiet tools tests
-  uvx --with pyyaml --with jinja2 --with types-PyYAML mypy
+  # Tool versions pinned in requirements-dev.txt (ansible-lint transitives
+  # already pin ruff/black; mypy via --with is resolved by uv but kept
+  # explicit here for readability). PYTHONHASHSEED/LC_ALL set in lib.sh.
+  uvx --from ruff==0.16.4 ruff check tools tests
+  uvx --from black==26.12.0 black --check --quiet tools tests
+  uvx --with pyyaml --with jinja2 --with types-PyYAML --from mypy==2.1.0 mypy
   pass "python clean"
 else
   skip "uv not installed (https://astral.sh/uv); ruff/black/mypy not run"

@@ -1,0 +1,114 @@
+# uv pip compile --python-version 3.12 --python-platform x86_64-unknown-linux-gnu
+ansible-compat==26.11.1
+    # via ansible-lint
+ansible-core==2.21.7
+    # via
+    #   ansible-compat
+    #   ansible-lint
+ansible-lint==26.11.1
+    # via -r /tmp/vmetal-repro/req-dev.in
+attrs==26.1.0
+    # via
+    #   jsonschema
+    #   referencing
+black==26.12.0
+    # via ansible-lint
+bracex==3.2.4
+    # via wcmatch
+cffi==2.1.1
+    # via
+    #   ansible-lint
+    #   cryptography
+click==8.5.1
+    # via black
+contourpy==1.4.0
+    # via matplotlib
+cryptography==51.0.1
+    # via
+    #   ansible-core
+    #   ansible-lint
+cycler==0.12.1
+    # via matplotlib
+distro==1.9.0
+    # via ansible-lint
+filelock==4.3.3
+    # via ansible-lint
+fonttools==4.69.1
+    # via matplotlib
+jinja2==3.1.6
+    # via ansible-core
+jsonschema==4.26.0
+    # via
+    #   ansible-compat
+    #   ansible-lint
+jsonschema-specifications==2025.9.1
+    # via jsonschema
+kiwisolver==1.5.1
+    # via matplotlib
+markupsafe==3.0.4
+    # via jinja2
+matplotlib==3.11.2
+    # via -r /tmp/vmetal-repro/req-dev.in
+mypy-extensions==1.2.0
+    # via black
+numpy==2.5.5
+    # via
+    #   contourpy
+    #   matplotlib
+packaging==26.4
+    # via
+    #   ansible-compat
+    #   ansible-core
+    #   ansible-lint
+    #   black
+    #   matplotlib
+pathspec==1.1.1
+    # via
+    #   ansible-lint
+    #   black
+    #   yamllint
+pillow==13.0.0
+    # via matplotlib
+platformdirs==4.14.9
+    # via black
+pycparser==3.12
+    # via cffi
+pyparsing==3.3.3
+    # via matplotlib
+python-dateutil==4.0.0
+    # via matplotlib
+pytokens==0.4.1
+    # via black
+pyyaml==6.0.4
+    # via
+    #   ansible-compat
+    #   ansible-core
+    #   ansible-lint
+    #   yamllint
+referencing==0.37.0
+    # via
+    #   ansible-lint
+    #   jsonschema
+    #   jsonschema-specifications
+resolvelib==1.2.1
+    # via ansible-core
+rpds-py==2026.9.1
+    # via
+    #   jsonschema
+    #   referencing
+ruamel-yaml==0.19.1
+    # via ansible-lint
+subprocess-tee==0.4.2
+    # via
+    #   ansible-compat
+    #   ansible-lint
+typing-extensions==4.16.0
+    # via referencing
+tzdata==2026.6
+    # via python-dateutil
+wcmatch==13.0
+    # via ansible-lint
+yamllint==1.38.0
+    # via
+    #   -r /tmp/vmetal-repro/req-dev.in
+    #   ansible-lint

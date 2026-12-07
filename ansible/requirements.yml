@@ -1,11 +1,13 @@
 ---
 # Install with: ansible-galaxy collection install -r requirements.yml
+# Versions pinned exact (not ranges) so a clean build is reproducible;
+# bump deliberately, then re-run `make lint`.
 collections:
   - name: community.libvirt   # virt / virt_net / virt_pool / virt_volume modules
-    version: ">=1.3.0"
+    version: "2.2.0"
   - name: community.general   # redfish_command / redfish_info
-    version: ">=8.0.0"
+    version: "13.1.0"
   - name: kubernetes.core     # k8s / k8s_info for Day-2 operator installs
-    version: ">=3.0.0"
+    version: "6.4.0"
   - name: community.docker    # docker_container for host appliances (docker or podman socket)
-    version: ">=3.4.0"
+    version: "5.2.1"

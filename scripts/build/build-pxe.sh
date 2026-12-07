@@ -23,7 +23,7 @@ require_cluster_name "$CLUSTER"
 CLUSTER_DIR="$ROOT/clusters/$CLUSTER"
 BUILD="$ROOT/build"
 HTTP_PORT="${HTTP_PORT:-8099}"
-IPXE_IMAGE="${IPXE_IMAGE:-fedora:latest}"
+IPXE_IMAGE="${IPXE_IMAGE:-fedora:42}"
 ARCH="${ARCH:-x86_64}"
 
 resolve_ansible
@@ -83,14 +83,20 @@ else
   cp -f "$CLUSTER_DIR/bootstrap-in-place-for-live-iso.ign" "$BUILD/${CLUSTER}.ign"
 fi
 
-# 3. RHCOS PXE artifacts (kernel / initramfs / rootfs), cached by name.
+# 3. RHCOS PXE artifacts (kernel / initramfs / rootfs), cached by URL basename
+#    from the stream (versioned), never a bare name that could mask an upgrade.
 log "Resolving RHCOS PXE artifacts"
 pxe_json="$("$OI" coreos print-stream-json | jq -r --arg a "$ARCH" '.architectures[$a].artifacts.metal.formats.pxe')"
 [[ -n "$pxe_json" && "$pxe_json" != null ]] || die "no PXE artifacts in coreos stream for arch=$ARCH"
 get() {
   local url; url="$(jq -r ".${1}.location" <<<"$pxe_json")"
   [[ -n "$url" && "$url" != null ]] || die "no PXE $1 in coreos stream"
-  if [[ ! -s "$BUILD/$2" ]]; then log "Downloading $2"; curl -fL --retry 3 -o "$BUILD/$2.tmp" "$url"; mv -f "$BUILD/$2.tmp" "$BUILD/$2"; fi
+  # Cache key = upstream basename (embeds the RHCOS version); keep the stable
+  # symlink name the iPXE script and dnsmasq expect.
+  local base; base="$(basename "$url")"
+  local cached="$BUILD/$base"
+  if [[ ! -s "$cached" ]]; then log "Downloading $base"; curl -fL --retry 3 -o "$cached.tmp" "$url"; mv -f "$cached.tmp" "$cached"; fi
+  ln -sfn "$base" "$BUILD/$2"
 }
 get kernel    rhcos-live-kernel
 get initramfs rhcos-live-initramfs.img

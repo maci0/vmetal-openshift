@@ -32,18 +32,13 @@ warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 # --- 1. Python venv + deps ---
 if [[ ! -d .venv || -n "${FORCE:-}" ]]; then
   log "Creating Python venv (.venv)"
-  # Runtime deps to operate the lab: sushy-tools (BMC), ansible-core, the
-  # community.libvirt requirements (libvirt-python + lxml), jinja2/pyyaml, and
-  # kubernetes (kubernetes.core for Day-2 operators).
-  deps=(sushy-tools ansible-core libvirt-python lxml pyyaml jinja2 kubernetes docker)
-  # Dev/CI only, not needed to run the lab: yamllint + ansible-lint (make lint)
-  # and matplotlib (regenerates docs/bench.png). Install with DEV=1.
-  dev_deps=(yamllint ansible-lint matplotlib)
-  [[ -n "${DEV:-}" ]] && deps+=("${dev_deps[@]}")
+  # Pinned by requirements.txt (+requirements-dev.txt for DEV=1); regenerate
+  # with: uv pip compile --python-version 3.12 --python-platform x86_64-unknown-linux-gnu
   command -v uv >/dev/null 2>&1 \
     || { warn "uv not found; install it: curl -LsSf https://astral.sh/uv/install.sh | sh"; exit 1; }
-  uv venv
-  uv pip install --python .venv/bin/python "${deps[@]}"
+  uv venv --python 3.12
+  uv pip install --python .venv/bin/python -r requirements.txt
+  if [[ -n "${DEV:-}" ]]; then uv pip install --python .venv/bin/python -r requirements-dev.txt; fi
   [[ -z "${DEV:-}" ]] && log "(dev tools skipped; DEV=1 make bootstrap adds yamllint/ansible-lint/matplotlib)"
 else
   log "venv exists, skipping (FORCE=1 to recreate)"

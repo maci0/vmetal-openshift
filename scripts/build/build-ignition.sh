@@ -48,16 +48,20 @@ log "Creating single-node ignition ($("$OI" version | head -1))"
 ign="$CLUSTER_DIR/bootstrap-in-place-for-live-iso.ign"
 [[ -f "$ign" ]] || die "openshift-install did not produce $ign (is this a single-node cluster?)"
 
-# RHCOS live ISO matching the installer, cached under build/ by name.
-rhcos="$ROOT/build/rhcos-live.iso"
+# RHCOS live ISO matching the installer. Cache key = upstream basename
+# (embeds the RHCOS version); rhcos-live.iso is a symlink kept for callers.
+url="$("$OI" coreos print-stream-json \
+      | jq -r --arg a "$ARCH" '.architectures[$a].artifacts.metal.formats.iso.disk.location')"
+[[ -n "$url" && "$url" != null ]] || die "could not resolve RHCOS live ISO URL from coreos stream (arch=$ARCH)"
+rhcos_base="$(basename "$url")"
+rhcos="$ROOT/build/$rhcos_base"
 if [[ ! -f "$rhcos" ]]; then
-  url="$("$OI" coreos print-stream-json \
-        | jq -r --arg a "$ARCH" '.architectures[$a].artifacts.metal.formats.iso.disk.location')"
-  [[ -n "$url" && "$url" != null ]] || die "could not resolve RHCOS live ISO URL from coreos stream (arch=$ARCH)"
   log "Downloading RHCOS live ISO: $url"
   curl -fL --retry 3 -o "$rhcos.tmp" "$url"
   mv -f "$rhcos.tmp" "$rhcos"
 fi
+ln -sfn "$rhcos_base" "$ROOT/build/rhcos-live.iso"
+rhcos="$ROOT/build/rhcos-live.iso"
 
 dest="$ROOT/build/upi_image_${CLUSTER}.iso"
 rm -f "$dest"   # coreos-installer refuses to overwrite an existing --output file

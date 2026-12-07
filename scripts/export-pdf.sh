@@ -15,7 +15,7 @@ OUT="${2:-${SRC%.md}.pdf}"
 
 need() { command -v "$1" >/dev/null 2>&1 || die "missing: $1 ($2)"; }
 need pandoc "dnf/apt install pandoc"
-MMDC="$(command -v mmdc || echo "bunx @mermaid-js/mermaid-cli")"
+MMDC="$(command -v mmdc || echo "bunx @mermaid-js/mermaid-cli@12.2.0")"
 CHROME="$(command -v chromium || command -v chromium-browser || command -v google-chrome || true)"
 [[ -n "$CHROME" ]] || die "missing: chromium/chrome"
 [[ -f "$SRC" ]] || die "no such file: $SRC"

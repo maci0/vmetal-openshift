@@ -6,10 +6,17 @@
 Reads build/bench-results.csv (from scripts/bench/bench-memory.sh) and writes
 docs/bench.png: host RAM used + KSM saved + zram compressed per setting, plus
 guest throughput. Colours and a dark-neutral background read on light or dark.
+
+Refuses (non-zero exit, no chart) rather than plot a verdict the data cannot
+support: a blank or non-numeric counter cell, a missing baseline row, a partial
+sweep (duplicate state+rep, or reps that do not cover the same states), or a
+legacy CSV without rep/cluster/pods/secs columns. A blank cell is a collector
+failure, not a zero: plotting it as 0 would invent a 100% regression or saving.
 """
 
 import csv
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
@@ -20,17 +27,51 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parent.parent
-REQUIRED = ("state", "vm_rss_mib", "ksm_saved_mib", "zram_compr_mib", "perf_ops_s")
+REQUIRED = (
+    "state",
+    "rep",
+    "vm_rss_mib",
+    "ksm_saved_mib",
+    "zram_data_mib",
+    "zram_compr_mib",
+    "swap_used_mib",
+    "perf_ops_s",
+    "cluster",
+    "pods",
+    "secs",
+    "host",
+)
+# Integer MiB / throughput columns that must carry a real counter value.
+NUMERIC = (
+    "vm_rss_mib",
+    "ksm_saved_mib",
+    "zram_data_mib",
+    "zram_compr_mib",
+    "swap_used_mib",
+    "perf_ops_s",
+    "pods",
+    "secs",
+)
 MIB_PER_GIB = 1024
 BAR_W = 0.2  # one of four bars per group
 LABEL_FLOOR_GIB = 0.5  # don't label savings smaller than this
 DPI = 130
 
 
-def col(row: dict[str, str], key: str) -> int:
-    """A blank cell means the collector could not read that counter: treat it as 0."""
-    v = row[key]
-    return 0 if not v else int(float(v))
+def fail(msg: str) -> None:
+    sys.exit(f"plot-bench: refusing to plot: {msg}")
+
+
+def col(row: dict[str, str], key: str, where: str) -> int:
+    """Parse a required counter; blank means the collector failed, not zero."""
+    v = (row.get(key) or "").strip()
+    if not v:
+        fail(f"blank {key} for state {where!r} (collector failure is not 0)")
+    try:
+        return int(float(v))
+    except ValueError:
+        fail(f"non-numeric {key}={v!r} for state {where!r}")
+    raise AssertionError("unreachable")  # fail() exits; satisfies type checkers
 
 
 def main() -> None:
@@ -45,27 +86,87 @@ def main() -> None:
         sys.exit(f"no data rows in {src}")
     missing = set(REQUIRED) - rows[0].keys()
     if missing:
-        sys.exit(f"{src}: missing columns {sorted(missing)}")
+        sys.exit(
+            f"{src}: missing columns {sorted(missing)}; "
+            "regenerate with scripts/bench/bench-memory.sh (legacy CSVs are refused)"
+        )
 
-    states = [r["state"] for r in rows]
-    rss = [col(r, "vm_rss_mib") / MIB_PER_GIB for r in rows]
-    zsw = [col(r, "zram_compr_mib") / MIB_PER_GIB for r in rows]
-    ksm = [col(r, "ksm_saved_mib") / MIB_PER_GIB for r in rows]
-    perf = [col(r, "perf_ops_s") for r in rows]
+    # Every row must name its state/rep and carry real counters.
+    for r in rows:
+        if not (r.get("state") or "").strip():
+            fail("row with blank state")
+        rep = (r.get("rep") or "").strip()
+        if not rep or not rep.lstrip("-").isdigit():
+            fail(f"state {r['state']!r} has blank/non-numeric rep {rep!r}")
+        for key in NUMERIC:
+            col(r, key, r["state"])
+
+    # Partial-sweep check: no duplicate (state, rep), and every rep must cover
+    # the same state set. A sweep missing a state (or a rep missing it) would
+    # otherwise plot as if that setting had been measured.
+    seen: set[tuple[str, str]] = set()
+    by_rep: dict[str, set[str]] = defaultdict(set)
+    for r in rows:
+        skey = (r["state"], r["rep"])
+        if skey in seen:
+            fail(f"duplicate row for state {r['state']!r} rep {r['rep']!r}")
+        seen.add(skey)
+        by_rep[r["rep"]].add(r["state"])
+    states_by_rep = list(by_rep.values())
+    if any(s != states_by_rep[0] for s in states_by_rep):
+        fail(f"partial sweep: reps cover different states {dict(by_rep)}")
+
+    # Workload identity must be single-valued: rows from different clusters,
+    # pod counts, run lengths or hosts are not one comparison.
+    for key in ("cluster", "pods", "secs", "host"):
+        vals = {(r.get(key) or "").strip() for r in rows}
+        if len(vals) != 1:
+            fail(f"mixed {key} values {sorted(vals)}; rows are not one comparison")
+
+    # Aggregate reps per state: mean footprint/perf, spread shown as error.
+    order: list[str] = []
+    for r in rows:
+        if r["state"] not in order:
+            order.append(r["state"])
+    # Baseline first in derivation only; keep file order for display, but the
+    # "saved" bars are meaningless without an explicit baseline row.
+    if not any(s.startswith("baseline") for s in order):
+        fail(f"no baseline row in states {order}; refusing to invent one from the first row")
+
+    def agg(state: str, key: str) -> list[float]:
+        return [col(r, key, state) / MIB_PER_GIB for r in rows if r["state"] == state]
+
+    def agg_raw(state: str, key: str) -> list[float]:
+        return [float(col(r, key, state)) for r in rows if r["state"] == state]
+
+    def mean(xs: list[float]) -> float:
+        return sum(xs) / len(xs)
+
+    def spread(xs: list[float]) -> float:
+        return (max(xs) - min(xs)) / 2 if len(xs) > 1 else 0.0
+
+    rss = [mean(agg(s, "vm_rss_mib")) for s in order]
+    zsw = [mean(agg(s, "zram_compr_mib")) for s in order]
+    ksm = [mean(agg(s, "ksm_saved_mib")) for s in order]
+    perf = [mean(agg_raw(s, "perf_ops_s")) for s in order]
+    perf_err = [spread(agg_raw(s, "perf_ops_s")) for s in order]
     # True memory cost: resident VM pages plus the cold pages held compressed in zram.
     # vm_rss alone undercounts zram states (squeezed pages left RSS but still cost RAM).
     used = [r + z for r, z in zip(rss, zsw, strict=True)]
 
-    # Prefer an explicit baseline row; fall back to the first sample.
-    baseline = next(
-        (u for s, u in zip(states, used, strict=True) if s.startswith("baseline")), used[0]
-    )
+    baseline = used[order.index(next(s for s in order if s.startswith("baseline")))]
     saved = [baseline - u for u in used]
+    reps = sorted(by_rep, key=lambda v: int(v))
+    cluster = next(iter({r["cluster"] for r in rows}))
+    pods = next(iter({r["pods"] for r in rows}))
+    secs = next(iter({r["secs"] for r in rows}))
+    host = next(iter({r["host"] for r in rows}))
 
-    x = range(len(states))
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(max(12, len(states) * 1.5), 5))
+    x = range(len(order))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(max(12, len(order) * 1.5), 5))
     fig.suptitle(
-        "vmetal-openshift: memory optimization (3 masters + 2 workers)",
+        f"vmetal-openshift: memory optimization "
+        f"({cluster}, {pods} pods, openssl {secs}s, {len(reps)} rep(s), host {host})",
         fontsize=13,
         weight="bold",
     )
@@ -89,9 +190,9 @@ def main() -> None:
         [i + 1.5 * BAR_W for i in x], zsw, BAR_W, label="zram compressed (GiB)", color="#6366f1"
     )
     ax1.set_xticks(list(x))
-    ax1.set_xticklabels(states, rotation=30, ha="right", fontsize=8)
+    ax1.set_xticklabels(order, rotation=30, ha="right", fontsize=8)
     ax1.set_ylabel("GiB")
-    ax1.set_title("Memory")
+    ax1.set_title("Memory (mean over reps)")
     ax1.legend(fontsize=8)
     ax1.grid(axis="y", alpha=0.3)
     for i, v in zip(x, saved, strict=True):
@@ -106,14 +207,22 @@ def main() -> None:
                 color="#92400e",
             )
 
-    ax2.bar(list(x), perf, 0.5, color="#f59e0b")
+    ax2.bar(
+        list(x),
+        perf,
+        0.5,
+        color="#f59e0b",
+        yerr=perf_err,
+        capsize=3,
+        error_kw={"elinewidth": 1},
+    )
     ax2.set_xticks(list(x))
-    ax2.set_xticklabels(states, rotation=30, ha="right", fontsize=8)
-    ax2.set_ylabel("openssl sha256 throughput, k/s (higher = better)")
+    ax2.set_xticklabels(order, rotation=30, ha="right", fontsize=8)
+    ax2.set_ylabel("openssl sha256 throughput, k/s (higher = better, mean ± rep half-spread)")
     ax2.set_title("Guest performance")
     ax2.grid(axis="y", alpha=0.3)
     for i, v in zip(x, perf, strict=True):
-        ax2.text(i, v, f"{v:,}", ha="center", va="bottom", fontsize=7)
+        ax2.text(i, v, f"{v:,.0f}", ha="center", va="bottom", fontsize=7)
 
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     out.parent.mkdir(parents=True, exist_ok=True)

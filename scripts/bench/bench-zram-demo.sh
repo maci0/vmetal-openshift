@@ -10,6 +10,10 @@
 #   zram phase  -> squeeze the cgroup; report what zram compressed and reclaimed
 #
 # Host-level, no cluster needed. Uses sudo for KSM/cgroup knobs (restored on exit).
+# Single illustrative run, not a gate: no repeats, no noise floor. It refuses
+# (non-zero) rather than print a comparison when the workload never became
+# resident, KSM never got a chance to scan, or the squeeze never evicted --
+# each of those would otherwise read as "zram wins" / "KSM wins" on no work.
 #
 #   scripts/bench/bench-zram-demo.sh
 # Env: DEMO_MIB (8192), HIGH_PCT (30 = squeeze cgroup to 30% of the alloc),
@@ -62,21 +66,28 @@ CGDIR="/sys/fs/cgroup${CG}"
 [[ -f "$CGDIR/memory.current" ]] || die "could not find scope cgroup (got '$CG')"
 
 log "waiting for the allocation to become resident"
+resident=0
 for _ in $(seq 1 120); do
   cur=$(mib "$(cat "$CGDIR/memory.current")")
-  [[ "$cur" -ge $(( MIB * 90 / 100 )) ]] && break
+  if [[ "$cur" -ge $(( MIB * 90 / 100 )) ]]; then resident=1; break; fi
   sleep 1
 done
+[[ "$resident" -eq 1 ]] \
+  || die "workload never became resident (${cur:-0} MiB of ${MIB} MiB); memfill may have failed or been OOM-killed, refusing comparison"
 log "resident: $(mib "$(cat "$CGDIR/memory.current")") MiB; letting pages go cold (${SETTLE}s)"
 sleep "$SETTLE"
 
 # --- KSM phase: can dedup merge any of these unique pages? (expect ~0) ---
+# Measure only what this phase merges: pages_sharing is host-wide, so a
+# leftover merge from another workload would otherwise credit KSM here.
+ksm_before=$(( $(cat /sys/kernel/mm/ksm/pages_sharing) * 4 / 1024 ))
 log "KSM phase: scanning to see what dedup can merge"
 w /sys/kernel/mm/ksm/pages_to_scan 20000
 w /sys/kernel/mm/ksm/sleep_millisecs 5
 w /sys/kernel/mm/ksm/run 1
 sleep "$KSM_WAIT"
-ksm_merged_mib=$(( $(cat /sys/kernel/mm/ksm/pages_sharing) * 4 / 1024 ))
+ksm_after=$(( $(cat /sys/kernel/mm/ksm/pages_sharing) * 4 / 1024 ))
+ksm_merged_mib=$(( ksm_after > ksm_before ? ksm_after - ksm_before : 0 ))
 rss_ksm=$(mib "$(cat "$CGDIR/memory.current")")
 w /sys/kernel/mm/ksm/run 2; w /sys/kernel/mm/ksm/run 0   # unmerge + off, isolate zram
 
@@ -85,12 +96,15 @@ zc_before=$(awk '{print $2}' "$ZSYS/mm_stat")   # compr_data_size, bytes
 high_mib=$(( MIB * HIGH_PCT / 100 ))
 log "zram phase: squeezing cgroup to ${high_mib} MiB (memory.high)"
 w "$CGDIR/memory.high" "$(( high_mib * 1024 * 1024 ))"
+evicted_ok=0
 for _ in $(seq 1 60); do   # wait until reclaim settles
   cur=$(mib "$(cat "$CGDIR/memory.current")")
-  [[ "$cur" -le $(( high_mib + high_mib / 5 )) ]] && break
+  if [[ "$cur" -le $(( high_mib + high_mib / 5 )) ]]; then evicted_ok=1; break; fi
   sleep 2
 done
 sleep 5
+[[ "$evicted_ok" -eq 1 ]] \
+  || die "squeeze never evicted to memory.high=${high_mib} MiB (still ${cur:-0} MiB); refusing comparison (zram had nothing to compress)"
 zc_after=$(awk '{print $2}' "$ZSYS/mm_stat")
 rss_zram=$(mib "$(cat "$CGDIR/memory.current")")
 zram_compr_mib=$(mib "$(( zc_after - zc_before ))")

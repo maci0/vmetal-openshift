@@ -29,8 +29,16 @@ require_oc
 export KUBECONFIG="$ROOT/clusters/$CLUSTER/auth/kubeconfig"
 [[ -f "$KUBECONFIG" ]] || die "no kubeconfig for '$CLUSTER'"
 
-node_ready() {
-  [[ "$("$OC" get node "$1" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == "True" ]]
+count_ready() {  # $1..$n node names: count Ready among them in ONE oc call.
+  # Previously one `oc get node <name>` per node per pass (1-5 nodes x a pass
+  # every CSR_POLL=15s for up to 40min): each call is a full API round-trip.
+  # `oc get nodes --no-headers` lists every node once; match by name in awk.
+  # Node names are DNS labels (no spaces), and the Ready condition is $2.
+  "$OC" get nodes --no-headers 2>/dev/null | awk -v nodes="$*" '
+    BEGIN { n = split(nodes, want, " "); for (i = 1; i <= n; i++) w[want[i]] = 1 }
+    ($1 in w) && $2 ~ /^Ready/ { c++ }
+    END { print c + 0 }
+  ' || true
 }
 
 # Monotonic seconds since boot, not wall clock (immune to NTP steps / manual
@@ -64,8 +72,8 @@ while [[ "$(now)" -lt "$deadline" ]]; do
     fi
   fi
   if [[ "${#NODES[@]}" -gt 0 ]]; then
-    ready=0
-    for n in "${NODES[@]}"; do node_ready "$n" && ready=$((ready + 1)); done
+    ready="$(count_ready "${NODES[@]}")"
+    case "$ready" in ''|*[!0-9-]*) ready=0 ;; esac
     log "nodes Ready: $ready/${#NODES[@]}"
     [[ "$ready" -eq "${#NODES[@]}" ]] && { log "all ${#NODES[@]} node(s) Ready"; exit 0; }
   fi

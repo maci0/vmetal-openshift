@@ -67,15 +67,26 @@ pass "time handling (forced UTC, monotonic, cert expiry, knob validation)"
 
 echo "== render install/agent configs =="
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT   # clean up even on early (set -e) exit
-( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" >/dev/null )
-( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" \
-    -e '{"clusters":[{"name":"ipichk","control_plane":3,"workers":0,"install_mode":"ipi"}]}' >/dev/null )
-( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" \
-    -e '{"clusters":[{"name":"upichk","control_plane":1,"workers":0,"install_mode":"upi"}]}' >/dev/null )
-( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" \
-    -e '{"clusters":[{"name":"upimn","control_plane":3,"workers":2,"install_mode":"upi","boot_via":"pxe"}]}' >/dev/null )
-( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" \
-    -e '{"clusters":[{"name":"discchk","control_plane":1,"workers":0,"disconnected":true}]}' >/dev/null )
+# Five independent renders into one shared tree: each pod (cluster flavour)
+# writes disjoint cluster-named dirs (default -> clusters[$i].name, the rest
+# name their own cluster), so they can run concurrently. Sequentially this
+# section is ~40s of the ~65s gate: five ansible-playbook startups, each
+# re-running validate.yml + topology render (CPU-bound, ~5-11s apiece).
+# Errors are collected per job and surfaced via wait's exit status.
+gen_pids=()
+gen() { local spec="${1:-}"; if [[ -n "$spec" ]]; then
+  ( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" -e "$spec" >/dev/null )
+else
+  ( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" >/dev/null )
+fi; }
+gen; gen_pids+=($!)
+gen '{"clusters":[{"name":"ipichk","control_plane":3,"workers":0,"install_mode":"ipi"}]}'; gen_pids+=($!)
+gen '{"clusters":[{"name":"upichk","control_plane":1,"workers":0,"install_mode":"upi"}]}'; gen_pids+=($!)
+gen '{"clusters":[{"name":"upimn","control_plane":3,"workers":2,"install_mode":"upi","boot_via":"pxe"}]}'; gen_pids+=($!)
+gen '{"clusters":[{"name":"discchk","control_plane":1,"workers":0,"disconnected":true}]}'; gen_pids+=($!)
+failed=0
+for pid in "${gen_pids[@]}"; do wait "$pid" || failed=1; done
+[[ "$failed" -eq 0 ]] || { echo "FAIL: a generate-configs render failed" >&2; exit 1; }
 "$PY" tests/parse_configs.py "$TMP"
 pass "install/agent/ipi/upi configs parse"
 rm -rf "$TMP"

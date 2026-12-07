@@ -125,20 +125,24 @@ def main() -> None:
             fail(f"mixed {key} values {sorted(vals)}; rows are not one comparison")
 
     # Aggregate reps per state: mean footprint/perf, spread shown as error.
+    # Single pass (was: agg()/agg_raw() rescanned all rows x states x keys,
+    # re-parsing each counter once per aggregation). Values are already
+    # validated by the NUMERIC loop above, so col() here only converts.
     order: list[str] = []
+    by_state: dict[str, dict[str, list[float]]] = {}
     for r in rows:
-        if r["state"] not in order:
-            order.append(r["state"])
+        s = r["state"]
+        if s not in by_state:
+            order.append(s)
+            by_state[s] = {
+                k: [] for k in ("vm_rss_mib", "zram_compr_mib", "ksm_saved_mib", "perf_ops_s")
+            }
+        for key in by_state[s]:
+            by_state[s][key].append(float(col(r, key, s)))
     # Baseline first in derivation only; keep file order for display, but the
     # "saved" bars are meaningless without an explicit baseline row.
     if not any(s.startswith("baseline") for s in order):
         fail(f"no baseline row in states {order}; refusing to invent one from the first row")
-
-    def agg(state: str, key: str) -> list[float]:
-        return [col(r, key, state) / MIB_PER_GIB for r in rows if r["state"] == state]
-
-    def agg_raw(state: str, key: str) -> list[float]:
-        return [float(col(r, key, state)) for r in rows if r["state"] == state]
 
     def mean(xs: list[float]) -> float:
         return sum(xs) / len(xs)
@@ -146,11 +150,11 @@ def main() -> None:
     def spread(xs: list[float]) -> float:
         return (max(xs) - min(xs)) / 2 if len(xs) > 1 else 0.0
 
-    rss = [mean(agg(s, "vm_rss_mib")) for s in order]
-    zsw = [mean(agg(s, "zram_compr_mib")) for s in order]
-    ksm = [mean(agg(s, "ksm_saved_mib")) for s in order]
-    perf = [mean(agg_raw(s, "perf_ops_s")) for s in order]
-    perf_err = [spread(agg_raw(s, "perf_ops_s")) for s in order]
+    rss = [mean(by_state[s]["vm_rss_mib"]) / MIB_PER_GIB for s in order]
+    zsw = [mean(by_state[s]["zram_compr_mib"]) / MIB_PER_GIB for s in order]
+    ksm = [mean(by_state[s]["ksm_saved_mib"]) / MIB_PER_GIB for s in order]
+    perf = [mean(by_state[s]["perf_ops_s"]) for s in order]
+    perf_err = [spread(by_state[s]["perf_ops_s"]) for s in order]
     # True memory cost: resident VM pages plus the cold pages held compressed in zram.
     # vm_rss alone undercounts zram states (squeezed pages left RSS but still cost RAM).
     used = [r + z for r, z in zip(rss, zsw, strict=True)]

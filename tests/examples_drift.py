@@ -22,7 +22,10 @@ def contiguous(needle: str, hay: list[str]) -> bool:
     h = [ln for ln in hay if ln.strip() != ""]
     if not n:
         return True
-    return any(h[i : i + len(n)] == n for i in range(len(h) - len(n) + 1))
+    # Was a linear scan comparing an n-line slice per position (O(len(h)*n)).
+    # Semantically identical, but probe via a first-line index instead.
+    starts = [i for i, ln in enumerate(h) if ln == n[0]]
+    return any(h[i : i + len(n)] == n for i in starts)
 
 
 def illustrative(block: str) -> bool:

@@ -124,8 +124,11 @@ have ansible-playbook && AP="${AP:-ansible-playbook}"
 if [[ -n "$AP" ]]; then
   pass "ansible-playbook ($AP)"
   galaxy="${AP%ansible-playbook}ansible-galaxy"
+  # One `collection list` for all four (was one per collection: four full
+  # ansible-galaxy startups to grep the same listing).
+  collections_list="$("$galaxy" collection list 2>/dev/null || true)"
   for col in community.libvirt community.general kubernetes.core community.docker; do
-    if grep -q -- "$col" < <("$galaxy" collection list 2>/dev/null); then pass "collection $col"
+    if grep -q -- "$col" <<<"$collections_list"; then pass "collection $col"
     else warn "collection $col missing (run scripts/bootstrap.sh or ansible-galaxy install -r)"; fi
   done
   # The modules import these python libs from the same venv (see group_vars/local.yml):

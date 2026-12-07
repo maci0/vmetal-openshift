@@ -50,9 +50,27 @@ else
 fi
 
 # --- 2. Ansible collection ---
-log "Installing community.libvirt collection"
-./.venv/bin/ansible-galaxy collection install -r ansible/requirements.yml \
-  ${FORCE:+--force}
+# Skip when every pinned collection already matches requirements.yml exactly:
+# `ansible-galaxy collection install` re-downloads + reinstalls regardless,
+# so a no-op rerun cost a full network round-trip for nothing. FORCE=1 (or a
+# version drift) still reinstalls.
+collections_present() {
+  local list name want
+  list="$(./.venv/bin/ansible-galaxy collection list 2>/dev/null || true)"
+  for name in community.libvirt community.general kubernetes.core community.docker; do
+    want="$(grep -E "^[[:space:]]*- name:[[:space:]]*${name}([[:space:]]+#.*)?$" -A1 ansible/requirements.yml \
+      | grep -E '^[[:space:]]*version:' | head -1 | sed -E 's/.*version:[[:space:]]*"?([^"]*)"?/\1/; s/[[:space:]]+$//; s/[[:space:]]+#.*//')"
+    [[ -n "$want" ]] || return 1
+    grep -qE "^${name}[[:space:]]+${want}[[:space:]]*$" <<<"$list" || return 1
+  done
+}
+if [[ -z "${FORCE:-}" ]] && collections_present; then
+  log "Ansible collections present at pinned versions, skipping (FORCE=1 to refresh)"
+else
+  log "Installing community.libvirt collection"
+  ./.venv/bin/ansible-galaxy collection install -r ansible/requirements.yml \
+    ${FORCE:+--force}
+fi
 
 # --- 3. openshift-install (self-contained; lives in ./build/openshift-install) ---
 if [[ -x "$INSTALL_DIR/openshift-install" && -z "${FORCE:-}" ]]; then

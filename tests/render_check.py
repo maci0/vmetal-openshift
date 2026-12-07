@@ -30,7 +30,7 @@ from jinja2 import Environment, FileSystemLoader
 
 ROOT = Path(__file__).resolve().parent.parent
 ANS = ROOT / "ansible"
-HAVE_XMLLINT = shutil.which("xmllint") is not None
+HAVE_XMLLINT = shutil.which("xmllint")
 
 Cluster = dict[str, Any]
 
@@ -40,12 +40,16 @@ failures: list[str] = []
 def xml_document(xml: str, label: str) -> None:
     """Well-formedness check that never silently skips: ET always, xmllint if present."""
     try:
-        ET.fromstring(xml)
+        # Input is this repo's own rendered templates, never external data;
+        # xmllint below is the independent second parser.
+        ET.fromstring(xml)  # noqa: S314
     except ET.ParseError as e:
         failures.append(f"{label}: malformed XML: {e}")
         return
     if HAVE_XMLLINT:
-        p = subprocess.run(["xmllint", "--noout", "-"], input=xml.encode(), capture_output=True)
+        p = subprocess.run(  # noqa: S603  # xmllint resolved via shutil.which, argv list, no shell
+            [HAVE_XMLLINT, "--noout", "-"], input=xml.encode(), capture_output=True, check=False
+        )
         if p.returncode != 0:
             failures.append(f"{label}: {p.stderr.decode().strip()}")
 
@@ -66,15 +70,15 @@ def check(env: Environment, base: dict[str, Any], label: str, clusters: list[Clu
     uuids: set[str] = set()
     ips: set[str] = set()
 
-    def attaches(b: dict[str, Any], role: str, sched: bool) -> bool:
+    def attaches(b: dict[str, Any], role: str, *, sched: bool) -> bool:
         """Role-aware NIC layout, matching topology.yml.j2 and the nmstate template."""
         roles = b.get("roles")
         return roles is None or role in roles or (role == "master" and sched and "worker" in roles)
 
-    def expected_nics(role: str, sched: bool) -> int:
+    def expected_nics(role: str, *, sched: bool) -> int:
         if role == "bootstrap":
             return 1  # transient UPI bootstrap: machine NIC only (see topology.yml.j2)
-        return sum(b["nics"] for b in base["nic_layout"] if attaches(b, role, sched))
+        return sum(b["nics"] for b in base["nic_layout"] if attaches(b, role, sched=sched))
 
     def expected_sched(c_in: Cluster) -> bool:
         """Spec from group_vars/all.yml: auto = schedulable only with zero workers."""
@@ -157,7 +161,11 @@ def check(env: Environment, base: dict[str, Any], label: str, clusters: list[Clu
             dhcp_lo = ipaddress.IPv4Address(str(machine_net["dhcp_start"]))
             dhcp_hi = ipaddress.IPv4Address(str(machine_net["dhcp_end"]))
 
-        def in_dhcp(addr: str, lo: Any = dhcp_lo, hi: Any = dhcp_hi) -> bool:
+        def in_dhcp(
+            addr: str,
+            lo: ipaddress.IPv4Address | None = dhcp_lo,
+            hi: ipaddress.IPv4Address | None = dhcp_hi,
+        ) -> bool:
             return lo is not None and hi is not None and lo <= ipaddress.IPv4Address(addr) <= hi
 
         for vip_field in ("api_vip", "ingress_vip"):
@@ -182,9 +190,11 @@ def check(env: Environment, base: dict[str, Any], label: str, clusters: list[Clu
         else:
             if c["api_vip"] == c["ingress_vip"]:
                 failures.append(f"{c['name']}: api/ingress VIPs both {c['api_vip']} (must differ)")
-            for vip_field in ("api_vip", "ingress_vip"):
-                if c[vip_field] == gateway:
-                    failures.append(f"{c['name']}: {vip_field} {c[vip_field]} == gateway {gateway}")
+            failures.extend(
+                f"{c['name']}: {vip_field} {c[vip_field]} == gateway {gateway}"
+                for vip_field in ("api_vip", "ingress_vip")
+                if c[vip_field] == gateway
+            )
         if masters and c["rendezvous_ip"] != masters[0]["ip"]:
             failures.append(
                 f"{c['name']}: rendezvous_ip {c['rendezvous_ip']}, "
@@ -192,9 +202,11 @@ def check(env: Environment, base: dict[str, Any], label: str, clusters: list[Clu
             )
 
         node_names = {n["fullname"] for n in all_nodes}
-        for rname in reservations:
-            if rname not in node_names:
-                failures.append(f"{c['name']}: orphan DHCP reservation {rname} (no such node)")
+        failures.extend(
+            f"{c['name']}: orphan DHCP reservation {rname} (no such node)"
+            for rname in reservations
+            if rname not in node_names
+        )
 
         for node in all_nodes:
             if node["uuid"] in uuids:
@@ -226,7 +238,7 @@ def check(env: Environment, base: dict[str, Any], label: str, clusters: list[Clu
                 )
 
             ifaces = node["interfaces"]
-            exp = expected_nics(node["role"], sched)
+            exp = expected_nics(node["role"], sched=sched)
             if len(ifaces) != exp:
                 failures.append(
                     f"{node['fullname']} ({node['role']}): {len(ifaces)} NICs, expected {exp}"
@@ -263,7 +275,7 @@ def check(env: Environment, base: dict[str, Any], label: str, clusters: list[Clu
 
 
 def main() -> None:
-    env = Environment(loader=FileSystemLoader(ANS / "templates"))
+    env = Environment(loader=FileSystemLoader(ANS / "templates"), autoescape=True)
     with (ANS / "group_vars" / "all.yml").open(encoding="utf-8") as fh:
         base = yaml.safe_load(fh)
     # Match real lifecycle playbooks (playbook_dir = ansible/lifecycle).

@@ -130,7 +130,7 @@ if systemctl cat virtqemud.socket >/dev/null 2>&1; then
     log "Modular libvirt sockets inactive:$off ('make up' needs them)"
     if [[ -t 0 ]]; then
       read -r -p "  Enable now? sudo systemctl enable --now$off [Y/n] " ans
-      # shellcheck disable=SC2086
+      # shellcheck disable=SC2086  # $off holds both socket unit names; splitting is intentional
       [[ "$ans" == [nN]* ]] || { sudo systemctl enable --now $off && log "enabled:$off"; }
     else
       log "non-interactive; enable manually: sudo systemctl enable --now$off"

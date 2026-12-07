@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-MERMAID_BLOCK = re.compile(r"```mermaid\n(.*?)```", re.S)
+MERMAID_BLOCK = re.compile(r"```mermaid\n(.*?)```", re.DOTALL)
 RENDER_WIDTH = "1600"
 RENDER_TIMEOUT_S = 120
 
@@ -36,7 +36,7 @@ def main() -> None:
         png = work / f"d{rendered}.png"
         mmd.write_text(m.group(1), encoding="utf-8")
         # mermaid-cli is a Node CLI: no in-process API to call instead.
-        subprocess.run(
+        subprocess.run(  # noqa: S603  # mmdc from operator-set MMDC env, argv list, no shell
             [*mmdc, "-i", str(mmd), "-o", str(png), "-b", "white", "-w", RENDER_WIDTH],
             check=True,
             timeout=RENDER_TIMEOUT_S,

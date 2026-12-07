@@ -10,9 +10,10 @@ skipped. Exits non-zero on drift.
 
 import re
 import sys
+from pathlib import Path
 
 BARE_ELLIPSIS = re.compile(r"(?m)^\s*\.\.\.\s*$")
-CODE_BLOCK = re.compile(r"```[A-Za-z0-9]*\n(.*?)```", re.S)
+CODE_BLOCK = re.compile(r"```[A-Za-z0-9]*\n(.*?)```", re.DOTALL)
 
 
 def contiguous(needle: str, hay: list[str]) -> bool:
@@ -36,9 +37,9 @@ def illustrative(block: str) -> bool:
 def main() -> None:
     if len(sys.argv) < 3:
         sys.exit(f"usage: {sys.argv[0]} <examples.md> <corpus.txt>")
-    with open(sys.argv[1], encoding="utf-8") as fh:
+    with Path(sys.argv[1]).open(encoding="utf-8") as fh:
         doc = fh.read()
-    with open(sys.argv[2], encoding="utf-8") as fh:
+    with Path(sys.argv[2]).open(encoding="utf-8") as fh:
         corpus_lines = [ln.rstrip() for ln in fh.read().splitlines()]
 
     checked = skipped = 0

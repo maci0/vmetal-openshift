@@ -11,7 +11,7 @@ remove_vmetal() {
   local ids
   ids="$($rt ps -aq --filter name=vmetal- 2>/dev/null || true)"
   if [[ -n "$ids" ]]; then
-    # shellcheck disable=SC2086
+    # shellcheck disable=SC2086  # $rt may be 'sudo docker'; $ids is a container-id list; splitting is intentional
     $rt rm -f $ids >/dev/null 2>&1 && echo "==> removed host appliance containers ($rt)" || true
   fi
 }

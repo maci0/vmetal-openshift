@@ -41,7 +41,7 @@ while [[ "$(now)" -lt "$deadline" ]]; do
     pending=""
   fi
   if [[ -n "$pending" ]]; then
-    # shellcheck disable=SC2086
+    # shellcheck disable=SC2086  # $pending is a whitespace-separated CSR name list; splitting is intentional
     if "$OC" adm certificate approve $pending; then
       log "approved: $(echo "$pending" | tr '\n' ' ')"
     else

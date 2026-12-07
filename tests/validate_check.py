@@ -131,7 +131,9 @@ def main() -> None:
             ]
             if extra:
                 args += ["-e", json.dumps(extra)]
-            r = subprocess.run(args, cwd=ANS, capture_output=True, text=True, timeout=120)
+            r = subprocess.run(  # noqa: S603  # fixed ansible-playbook argv list, no shell; rc is the assertion
+                args, cwd=ANS, capture_output=True, text=True, timeout=120, check=False
+            )
             ok = r.returncode == 0
             status = "pass" if ok == should_pass else "MISMATCH"
             got = "accepted" if ok else "rejected"

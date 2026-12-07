@@ -19,10 +19,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-import matplotlib
+import matplotlib as mpl
 
 # The headless backend must be selected before pyplot is imported.
-matplotlib.use("Agg")
+mpl.use("Agg")
 
 import matplotlib.pyplot as plt
 
@@ -71,7 +71,8 @@ def col(row: dict[str, str], key: str, where: str) -> int:
         return int(float(v))
     except ValueError:
         fail(f"non-numeric {key}={v!r} for state {where!r}")
-    raise AssertionError("unreachable")  # fail() exits; satisfies type checkers
+    msg = "unreachable"
+    raise AssertionError(msg)  # fail() exits; satisfies type checkers
 
 
 def main() -> None:
@@ -156,7 +157,7 @@ def main() -> None:
 
     baseline = used[order.index(next(s for s in order if s.startswith("baseline")))]
     saved = [baseline - u for u in used]
-    reps = sorted(by_rep, key=lambda v: int(v))
+    reps = sorted(by_rep, key=int)
     cluster = next(iter({r["cluster"] for r in rows}))
     pods = next(iter({r["pods"] for r in rows}))
     secs = next(iter({r["secs"] for r in rows}))

@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Offline checks: no libvirt, no root. Safe to run in CI.
 #   * ansible syntax-check (all playbooks)
-#   * yamllint (if available)
-#   * shellcheck (if available)
-#   * ruff + black + mypy over tools/ and tests/ (if uv is installed)
+#   * yamllint / ansible-lint / shellcheck (missing analyzer = failure, never a silent skip)
+#   * ruff + black + mypy over tools/ and tests/
 #   * offline template render + XML validation
 #   * render install/agent configs + YAML parse
 set -euo pipefail
@@ -19,7 +18,6 @@ if [[ -x "$ROOT/.venv/bin/yamllint" ]]; then YAMLLINT="$ROOT/.venv/bin/yamllint"
 if [[ -x "$ROOT/.venv/bin/ansible-lint" ]]; then ANSIBLELINT="$ROOT/.venv/bin/ansible-lint"; else ANSIBLELINT="ansible-lint"; fi
 
 pass() { printf '\033[1;32mPASS\033[0m %s\n' "$*"; }
-skip() { printf '\033[1;33mSKIP\033[0m %s\n' "$*"; }
 
 echo "== ansible syntax-check =="
 # Auto-discover playbooks so new ones cannot silently skip CI.
@@ -29,43 +27,29 @@ mapfile -t PLAYBOOKS < <(cd ansible && compgen -G 'lifecycle/*.yml' && compgen -
 pass "playbooks parse (${#PLAYBOOKS[@]})"
 
 echo "== yamllint =="
-if [[ -x "$YAMLLINT" ]] || command -v "$YAMLLINT" >/dev/null 2>&1; then
-  "$YAMLLINT" -c "$ROOT/.yamllint" ansible/
-  pass "yaml clean"
-else
-  skip "yamllint not installed"
-fi
+[[ -x "$YAMLLINT" ]] || command -v "$YAMLLINT" >/dev/null 2>&1 || { echo "yamllint not installed (see requirements-dev.txt)" >&2; exit 1; }
+"$YAMLLINT" -c "$ROOT/.yamllint" ansible/ .ansible-lint .pre-commit-config.yaml .github/workflows/lint.yml
+pass "yaml clean"
 
 echo "== ansible-lint =="
-if [[ -x "$ANSIBLELINT" ]] || command -v "$ANSIBLELINT" >/dev/null 2>&1; then
-  ( cd ansible && "$ANSIBLELINT" -q )
-  pass "ansible-lint (production profile)"
-else
-  skip "ansible-lint not installed"
-fi
+[[ -x "$ANSIBLELINT" ]] || command -v "$ANSIBLELINT" >/dev/null 2>&1 || { echo "ansible-lint not installed (see requirements-dev.txt)" >&2; exit 1; }
+( cd ansible && "$ANSIBLELINT" -q )
+pass "ansible-lint (production profile)"
 
 echo "== shellcheck =="
-if command -v shellcheck >/dev/null 2>&1; then
-  # -S warning: skip info/style notes (e.g. SC2015 on intentional `... || true`),
-  # which older shellcheck versions emit and would fail CI. Real bugs are >= warning.
-  shellcheck -S warning scripts/*.sh scripts/*/*.sh hooks/qemu tools/render-diagrams.sh
-  pass "shell clean"
-else
-  skip "shellcheck not installed"
-fi
+command -v shellcheck >/dev/null 2>&1 || { echo "shellcheck not installed" >&2; exit 1; }
+# -S style: no severity downgrade; tree is clean at every severity.
+shellcheck -S style scripts/*.sh scripts/*/*.sh hooks/qemu tools/render-diagrams.sh
+pass "shell clean"
 
 echo "== python (ruff / black / mypy) =="
-if command -v uv >/dev/null 2>&1; then
-  # Tool versions pinned in requirements-dev.txt (ansible-lint transitives
-  # already pin ruff/black; mypy via --with is resolved by uv but kept
-  # explicit here for readability). PYTHONHASHSEED/LC_ALL set in lib.sh.
-  uvx --from ruff==0.16.4 ruff check tools tests
-  uvx --from black==26.12.0 black --check --quiet tools tests
-  uvx --with pyyaml --with jinja2 --with types-PyYAML --from mypy==2.1.0 mypy
-  pass "python clean"
-else
-  skip "uv not installed (https://astral.sh/uv); ruff/black/mypy not run"
-fi
+command -v uv >/dev/null 2>&1 || { echo "uv not installed (https://astral.sh/uv); ruff/black/mypy not run" >&2; exit 1; }
+# black==26.12.0 is pinned in requirements-dev.txt; ruff/mypy pinned here
+# (uv resolves them). PYTHONHASHSEED/LC_ALL set in lib.sh.
+uvx --from ruff==0.16.4 ruff check tools tests
+uvx --from black==26.12.0 black --check --quiet tools tests
+uvx --with pyyaml --with jinja2 --with types-PyYAML --from mypy==2.1.0 mypy
+pass "python clean"
 
 echo "== render + xmllint =="
 # Always run: render_check.py checks XML well-formedness via ElementTree even

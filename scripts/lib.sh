@@ -111,7 +111,6 @@ resolve_virsh() {
 dump_topology() {
   local topo
   topo="$(mktemp)"
-  # shellcheck disable=SC2064
   ( cd "${ROOT}/ansible" && "$AP" lifecycle/dump-topology.yml -e out="$topo" ) >/dev/null \
     || { rm -f "$topo"; die "dump-topology failed"; }
   printf '%s\n' "$topo"

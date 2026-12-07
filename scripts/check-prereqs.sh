@@ -126,7 +126,7 @@ if [[ -n "$AP" ]]; then
   pass "ansible-playbook ($AP)"
   galaxy="${AP%ansible-playbook}ansible-galaxy"
   for col in community.libvirt community.general kubernetes.core community.docker; do
-    if grep -q "$col" < <("$galaxy" collection list 2>/dev/null); then pass "collection $col"
+    if grep -q -- "$col" < <("$galaxy" collection list 2>/dev/null); then pass "collection $col"
     else warn "collection $col missing (run scripts/bootstrap.sh or ansible-galaxy install -r)"; fi
   done
   # The modules import these python libs from the same venv (see group_vars/local.yml):

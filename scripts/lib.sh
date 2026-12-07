@@ -73,7 +73,7 @@ resolve_openshift_install() {
 }
 
 # True when qemu:///system is reachable without sudo.
-have_libvirt_access() { [[ "$(id -u)" == 0 ]] || id -nG | grep -qw libvirt; }
+have_libvirt_access() { [[ "$(id -u)" == 0 ]] || grep -qw libvirt < <(id -nG); }
 
 # libvirt become flags used by ansible (skip sudo when already in the group).
 # Sets BECOME for the caller.

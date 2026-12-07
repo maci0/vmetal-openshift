@@ -24,6 +24,7 @@ BareMetalHost power management, all from one data-driven Ansible topology.
 [Virtualization](docs/virtualization.md) ·
 [Resilience](docs/resilience.md) ·
 [Cloud](docs/cloud.md) ·
+[Threat model](docs/THREAT_MODEL.md) ·
 [Troubleshooting](docs/troubleshooting.md)
 
 </div>
@@ -116,7 +117,7 @@ Host packages (the rest is installed into a venv by `make bootstrap`):
 Installed by `make bootstrap` (into `.venv` / `build/`): `sushy-tools`,
 `ansible-core` + the `community.libvirt` / `community.general` / `kubernetes.core`
 / `community.docker` collections, the `libvirt-python` / `kubernetes` / `docker`
-python libs, `lxml`, and a pinned `openshift-install` (+ `oc`, `coreos-installer`).
+python libs, `lxml`, and `openshift-install` for the `OCP_CHANNEL`/`OCP_VERSION` selected at bootstrap time (+ `oc`, `coreos-installer`; downloaded without checksum verification, see [threat model](docs/THREAT_MODEL.md)).
 Dev/CI tools (`ansible-lint`, `yamllint`, `matplotlib`) are installed only with
 `DEV=1 make bootstrap`.
 
@@ -403,7 +404,7 @@ ansible/                  see ansible/README.md for the full map
   templates/              topology.yml.j2 + libvirt/ + install/ + sushy/
   tasks/                  preflight, detect_ovmf, validate, container_runtime
 tests/                    render_check (template + XML), parse_configs, examples_drift
-docs/                     architecture, requirements, ipi-vs-agent, fidelity, disconnected, variables, examples, memory-optimization, virtualization, resilience, cloud, troubleshooting
+docs/                     architecture, requirements, ipi-vs-agent, fidelity, disconnected, variables, examples, memory-optimization, virtualization, resilience, cloud, threat model, troubleshooting
 pyproject.toml            ruff / black / mypy config for tools/ and tests/
 .scratch/                 temp files and run logs (git-ignored)
 ```

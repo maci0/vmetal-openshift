@@ -32,7 +32,7 @@ warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 # Download to a temp name, rename only on success: an interrupted run (Ctrl-C,
 # kill, network drop) must not leave a truncated artifact at the final path,
 # where the existence checks below would reuse it forever. Rerun-safe.
-fetch() { curl -fL --retry 3 -o "$1.tmp" "$2" && mv -f "$1.tmp" "$1"; }
+fetch() { curl -fL --retry 3 --connect-timeout 30 -o "$1.tmp" "$2" && mv -f "$1.tmp" "$1"; }
 
 # --- 1. Python venv + deps ---
 if [[ ! -d .venv || -n "${FORCE:-}" ]]; then

@@ -101,7 +101,7 @@ get() {
   # symlink name the iPXE script and dnsmasq expect.
   local base; base="$(basename "$url")"
   local cached="$BUILD/$base"
-  if [[ ! -s "$cached" ]]; then log "Downloading $base"; curl -fL --retry 3 -o "$cached.tmp" "$url"; mv -f "$cached.tmp" "$cached"; fi
+  if [[ ! -s "$cached" ]]; then log "Downloading $base"; curl -fL --retry 3 --connect-timeout 30 -o "$cached.tmp" "$url" || { rm -f "$cached.tmp"; die "download of $base from $url failed"; }; mv -f "$cached.tmp" "$cached"; fi
   ln -sfn "$base" "$BUILD/$2"
 }
 get kernel    rhcos-live-kernel

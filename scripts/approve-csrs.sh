@@ -34,10 +34,19 @@ deadline=$(( $(now) + TIMEOUT ))
 
 while [[ "$(now)" -lt "$deadline" ]]; do
   # Approve every Pending CSR (kubelet bootstrap + serving).
-  pending="$("$OC" get csr --no-headers 2>/dev/null | awk '$NF=="Pending"{print $1}' || true)"
+  # A failed `get csr` (API unreachable/auth) must not read as "no pending CSRs":
+  # surface it once per pass so a silent stall is debuggable, then keep polling.
+  if ! pending="$("$OC" get csr --no-headers 2>/dev/null | awk '$NF=="Pending"{print $1}')"; then
+    warn "csr-approve: 'oc get csr' failed (API unreachable?); retrying"
+    pending=""
+  fi
   if [[ -n "$pending" ]]; then
     # shellcheck disable=SC2086
-    "$OC" adm certificate approve $pending >/dev/null 2>&1 && log "approved: $(echo "$pending" | tr '\n' ' ')" || true
+    if "$OC" adm certificate approve $pending; then
+      log "approved: $(echo "$pending" | tr '\n' ' ')"
+    else
+      warn "csr-approve: approve failed for: $(echo "$pending" | tr '\n' ' ') (will retry next pass)"
+    fi
   fi
   if [[ "${#NODES[@]}" -gt 0 ]]; then
     ready=0

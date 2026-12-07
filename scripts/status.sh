@@ -29,7 +29,13 @@ else
 fi
 
 echo "== clusterversion =="
-"$OC" get clusterversion 2>/dev/null | tail -1
+# `set -euo pipefail` would abort here on API failure, skipping the BMH section
+# and hiding why. Report unreachable, like the sections above.
+"$OC" get clusterversion 2>/dev/null | tail -1 || echo "  API not reachable"
 
 echo "== baremetalhosts =="
-"$OC" -n openshift-machine-api get bmh 2>/dev/null || echo "  none (metal3 not deployed; see make adopt)"
+if bmhs="$("$OC" -n openshift-machine-api get bmh 2>/dev/null)"; then
+  if [[ -n "$bmhs" ]]; then printf '%s\n' "$bmhs"; else echo "  none (metal3 not deployed; see make adopt)"; fi
+else
+  echo "  none (metal3 not deployed; see make adopt)"
+fi

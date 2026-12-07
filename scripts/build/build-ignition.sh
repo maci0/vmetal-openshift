@@ -57,7 +57,7 @@ rhcos_base="$(basename "$url")"
 rhcos="$ROOT/build/$rhcos_base"
 if [[ ! -f "$rhcos" ]]; then
   log "Downloading RHCOS live ISO: $url"
-  curl -fL --retry 3 -o "$rhcos.tmp" "$url"
+  curl -fL --retry 3 --connect-timeout 30 -o "$rhcos.tmp" "$url"
   mv -f "$rhcos.tmp" "$rhcos"
 fi
 ln -sfn "$rhcos_base" "$ROOT/build/rhcos-live.iso"

@@ -110,7 +110,13 @@
           loop_control:
             label: "{{ item.item.fullname }}"
           when: (item.status | default('')) == 'running'
-          failed_when: false
+          register: w_destroy
+          # Mirror cleanup.yml: only "not found" races are benign; a permission/
+          # libvirt error must fail, not leave a running VM behind a "removed" log.
+          failed_when: >-
+            w_destroy is failed and
+            ('not found' not in (w_destroy.msg | default('') | lower)) and
+            ('no domain' not in (w_destroy.msg | default('') | lower))
 
         - name: Undefine worker domains (with nvram + storage)
           community.libvirt.virt:
@@ -124,4 +130,8 @@
           loop_control:
             label: "{{ item.item.fullname }}"
           when: item.status is defined   # status key present only for domains that exist
-          failed_when: false
+          register: w_undefine
+          failed_when: >-
+            w_undefine is failed and
+            ('not found' not in (w_undefine.msg | default('') | lower)) and
+            ('no domain' not in (w_undefine.msg | default('') | lower))

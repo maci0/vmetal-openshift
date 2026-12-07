@@ -28,6 +28,11 @@ MIB="${DEMO_MIB:-8192}"
 HIGH_PCT="${HIGH_PCT:-30}"
 SETTLE="${SETTLE:-15}"
 KSM_WAIT="${KSM_WAIT:-60}"
+# Seconds-valued knobs go into sleep/$(( )): validate (non-numeric silently
+# becomes 0 in arithmetic / spins on sleep failure, skewing the demo).
+for _v in "$MIB" "$HIGH_PCT" "$SETTLE" "$KSM_WAIT"; do
+  [[ "$_v" =~ ^[0-9]+$ ]] || { printf '!! bench-zram-demo: DEMO_MIB/HIGH_PCT/SETTLE/KSM_WAIT must be non-negative integers\n' >&2; exit 1; }
+done
 SCOPE=zram-demo.scope
 ZSYS=/sys/block/zram0
 resolve_python

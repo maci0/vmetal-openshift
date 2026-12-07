@@ -44,8 +44,9 @@
 #   make up ANSIBLE_ARGS="-e use_become=false"   # in the libvirt group
 #   make up ANSIBLE_ARGS="-K"                    # prompt for sudo
 # Reproducible-build env for all recipes (scripts/lib.sh does the same for scripts).
-export LC_ALL      ?= C.UTF-8
-export TZ          ?= UTC
+# Forced (=, not ?=): an inherited TZ/LC_ALL must not change build outputs.
+export LC_ALL      := C.UTF-8
+export TZ          := UTC
 export SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
 export PYTHONHASHSEED ?= 0
 

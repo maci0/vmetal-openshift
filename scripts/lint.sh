@@ -61,6 +61,10 @@ echo "== validate gate rejects bad enums/invariants =="
 "$PY" tests/validate_check.py
 pass "validate_check"
 
+echo "== time handling =="
+"$PY" tests/time_handling.py
+pass "time handling (forced UTC, monotonic, cert expiry, knob validation)"
+
 echo "== render install/agent configs =="
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT   # clean up even on early (set -e) exit
 ( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" >/dev/null )

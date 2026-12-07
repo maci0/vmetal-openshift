@@ -70,7 +70,12 @@ def run(mib: int, comp_frac: float, seconds: int) -> None:
         while True:
             time.sleep(3600)
     else:
-        time.sleep(seconds)
+        # Remaining-time wait on the monotonic clock: a single time.sleep(N)
+        # is interruptible (early EINTR return), which would exit the demo
+        # early and hand bench-zram-demo.sh a truncated KSM/zram window.
+        deadline = time.monotonic() + seconds
+        while (remaining := deadline - time.monotonic()) > 0:
+            time.sleep(remaining)
 
 
 def self_check() -> None:

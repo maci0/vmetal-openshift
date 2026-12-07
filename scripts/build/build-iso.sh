@@ -44,9 +44,12 @@ fi
 log "Building discovery ISO ($("$OI" version | head -1))"
 "$OI" --dir "$CLUSTER_DIR" agent create image
 
-# ls -t (newest first), not find -printf: busybox/musl find has no -printf.
+# Newest ISO by mtime. Portable: `find -printf` is GNU-only (busybox/musl and
+# BSD find have no -printf, so iso came back empty and the build died
+# spuriously). `ls -t` sorts by mtime on both; agent create image emits
+# exactly one agent.*.iso.
 # shellcheck disable=SC2012  # filenames are openshift-install-generated agent.*.iso; no spaces/newlines expected
-iso="$(ls -t "$CLUSTER_DIR"/agent.*.iso 2>/dev/null | head -1)"
+iso="$(ls -t "$CLUSTER_DIR"/agent.*.iso 2>/dev/null | head -1 || true)"
 [[ -n "$iso" ]] || die "openshift-install did not produce an ISO"
 
 dest="$ROOT/build/discovery_image_${CLUSTER}.iso"

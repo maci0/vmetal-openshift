@@ -71,6 +71,13 @@ REG="${GW}:${PORT}"
 need_cert=false
 if [[ ! -s "$CERTS/cert.pem" || ! -s "$CERTS/key.pem" || ! -s "$CERTS/ca.pem" ]]; then
   need_cert=true
+elif ! openssl x509 -in "$CERTS/cert.pem" -noout -checkend 0 >/dev/null 2>&1; then
+  # Wall-clock expiry check (certs encode UTC instants; openssl compares
+  # against the system clock). Without this an expired mirror cert -- whose
+  # CA copy is baked into every disconnected install-config's trust bundle --
+  # breaks image pulls long after the 3650d window, with no signal here.
+  log "Mirror cert expired; regenerating"
+  need_cert=true
 elif ! grep -q "IP Address:${GW}" < <(openssl x509 -in "$CERTS/cert.pem" -noout -ext subjectAltName 2>/dev/null); then
   log "Mirror cert SAN missing $GW; regenerating"
   need_cert=true

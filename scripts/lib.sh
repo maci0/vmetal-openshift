@@ -26,8 +26,11 @@ export TMPDIR="$SCRATCH"
 # Reproducible-build env: same inputs -> same outputs regardless of host
 # locale/timezone/clock. Default SOURCE_DATE_EPOCH to HEAD commit time (0 if none).
 # C.UTF-8 (not bare C): Ansible/Python require a UTF-8 locale encoding.
-export LC_ALL="${LC_ALL:-C.UTF-8}"
-export TZ="${TZ:-UTC}"
+# TZ/LC_ALL are forced, not defaulted: ${TZ:-UTC} would preserve a caller's
+# America/New_York (or empty) TZ, making outputs host-dependent exactly when
+# the operator's shell differs -- e.g. an ISO built in Europe/Warsaw vs UTC.
+export LC_ALL="C.UTF-8"
+export TZ="UTC"
 if [[ -z "${SOURCE_DATE_EPOCH:-}" ]]; then
   SOURCE_DATE_EPOCH="$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo 0)"
   export SOURCE_DATE_EPOCH

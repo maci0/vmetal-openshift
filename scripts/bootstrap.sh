@@ -107,7 +107,12 @@ else
 fi
 
 # --- 4. TLS cert for sushy-emulator ---
-if [[ ! -f "$CERTS_DIR/localhost-cert.pem" || ! -f "$CERTS_DIR/localhost-key.pem" || -n "${FORCE:-}" ]]; then
+# Regenerate when missing OR expired/near-expiry: certs carry UTC validity
+# instants vs the wall clock (a stepped-back host clock can also make a fresh
+# cert "not yet valid"; -checkend 86400 surfaces expiry a day early, and a
+# malformed file fails the check -> regenerate instead of dying at serve time).
+if [[ ! -f "$CERTS_DIR/localhost-cert.pem" || ! -f "$CERTS_DIR/localhost-key.pem" || -n "${FORCE:-}" ]] \
+   || ! openssl x509 -in "$CERTS_DIR/localhost-cert.pem" -noout -checkend 86400 >/dev/null 2>&1; then
   log "Generating self-signed TLS cert in $CERTS_DIR"
   openssl req -x509 -newkey rsa:4096 -nodes -days 365 \
     -keyout "$CERTS_DIR/localhost-key.pem" -out "$CERTS_DIR/localhost-cert.pem" -subj "/CN=localhost"

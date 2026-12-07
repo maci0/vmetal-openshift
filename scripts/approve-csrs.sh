@@ -19,6 +19,11 @@ shift || true
 NODES=("$@")
 TIMEOUT="${CSR_TIMEOUT:-2400}"
 POLL="${CSR_POLL:-15}"
+# Validate at the trust boundary: a non-numeric CSR_TIMEOUT silently becomes
+# 0 in $(( )), timing the loop out instantly; a non-numeric CSR_POLL makes
+# `sleep` fail and the loop spin hammering the API.
+[[ "$TIMEOUT" =~ ^[0-9]+$ ]] || die "CSR_TIMEOUT must be a non-negative integer (seconds), got '$TIMEOUT'"
+[[ "$POLL" =~ ^[0-9]+$ ]] || die "CSR_POLL must be a non-negative integer (seconds), got '$POLL'"
 
 require_oc
 export KUBECONFIG="$ROOT/clusters/$CLUSTER/auth/kubeconfig"
@@ -28,8 +33,18 @@ node_ready() {
   [[ "$("$OC" get node "$1" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == "True" ]]
 }
 
-# /proc/uptime, not SECONDS: unaffected by the caller's shell state.
-now() { cut -d. -f1 /proc/uptime; }
+# Monotonic seconds since boot, not wall clock (immune to NTP steps / manual
+# clock changes) and not SECONDS (caller's shell state). /proc/uptime is
+# Linux-only, so fall back to Python's monotonic clock; fail loudly rather
+# than loop forever on an empty reading (which would make deadline=TIMEOUT
+# and `now < deadline` an accidental comparison against a fixed small int).
+now() {
+  local up
+  up="$(cut -d. -f1 /proc/uptime 2>/dev/null)" && [[ "$up" =~ ^[0-9]+$ ]] && { printf '%s\n' "$up"; return; }
+  "$PY" -c 'import time; print(int(time.monotonic()))' 2>/dev/null \
+    || die "approve-csrs: no monotonic clock available (/proc/uptime and python3 both unavailable)"
+}
+resolve_python
 deadline=$(( $(now) + TIMEOUT ))
 
 while [[ "$(now)" -lt "$deadline" ]]; do

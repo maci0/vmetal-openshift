@@ -73,6 +73,10 @@ echo "== render + xmllint =="
 "$PY" tests/render_check.py
 pass "topology renders valid (xmllint + ElementTree)"
 
+echo "== validate gate rejects bad enums/invariants =="
+"$PY" tests/validate_check.py
+pass "validate_check"
+
 echo "== render install/agent configs =="
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT   # clean up even on early (set -e) exit
 ( cd ansible && "$AP" lifecycle/generate-configs.yml -e out_dir="$TMP" >/dev/null )

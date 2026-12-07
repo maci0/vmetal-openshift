@@ -94,6 +94,7 @@
      render_check sets the same. ../../build is the repo build/ directory. #}
   discovery_iso: {{ playbook_dir }}/../../build/discovery_image_{{ c.name }}.iso
   bmc_host: {{ bmc_host }}
+  bmc_port: {{ sushy_port }}
   bmc_user: {{ bmc_username }}
   bmc_pass: {{ bmc_password }}
 {%   if c.upi_install_disk is defined and c.upi_install_disk %}

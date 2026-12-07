@@ -27,8 +27,8 @@ libvirt_become_args
 
 # Topology facts.
 topo="$(dump_topology)"
-IFS=$'\t' read -r MODE PXE BMC_HOST FQDN GW TOPO_HTTP_PORT < <(
-  jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | [.mode, .pxe, .bmc_host, .fqdn, .machine_gateway, (.pxe_http_port // 8099)] | @tsv' "$topo"
+IFS=$'\t' read -r MODE PXE BMC_HOST BMC_PORT FQDN GW TOPO_HTTP_PORT < <(
+  jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | [.mode, .pxe, .bmc_host, (.bmc_port // 8000), .fqdn, .machine_gateway, (.pxe_http_port // 8099)] | @tsv' "$topo"
 ) || true
 mapfile -t ALL_VMS  < <(jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | .nodes[].fullname' "$topo")
 mapfile -t BOOT_VMS < <(jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | .nodes[] | select(.role=="bootstrap") | .fullname' "$topo")
@@ -74,8 +74,8 @@ if is_pxe; then
   done
 else
   log "Serving the ISO + driving the BMC"
-  grep -q RedfishVersion < <(curl -sk --max-time 5 "https://${BMC_HOST}:8000/redfish/v1/") \
-    || die "sushy Redfish not reachable at ${BMC_HOST}:8000. Start it: make sushy-install"
+  grep -q RedfishVersion < <(curl -sk --max-time 5 "https://${BMC_HOST}:${BMC_PORT:-8000}/redfish/v1/") \
+    || die "sushy Redfish not reachable at ${BMC_HOST}:${BMC_PORT:-8000}. Start it: make sushy-install"
   iso="upi_image_${CLUSTER}.iso"
   start_http_server "$HTTP_PORT" "$ROOT/build" "127.0.0.1" "$iso"
   ap lifecycle/bmc.yml -e cluster="$CLUSTER" -e bmc_action=boot-iso \

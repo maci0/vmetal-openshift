@@ -11,6 +11,11 @@
   become: "{{ use_become | default(true) }}"
 
   tasks:
+    # Validate before tearing down: a typo'd kind/bus must not silently scope
+    # cleanup away from live VMs (same gate as setup; see tasks/validate.yml).
+    - name: Validate cluster definitions
+      ansible.builtin.import_tasks: ../tasks/validate.yml
+
     - name: Build topology from addressing scheme
       ansible.builtin.set_fact:
         topology: "{{ lookup('template', '../templates/topology.yml.j2') | from_yaml }}"

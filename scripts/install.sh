@@ -30,8 +30,8 @@ log "Provisioning libvirt (networks, volumes, VMs)"
 ap lifecycle/setup.yml "${BECOME[@]}"
 
 topo="$(dump_topology)"
-IFS=$'\t' read -r MODE STATIC_ISO BMC_HOST FQDN < <(
-  jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | [.mode, .static_iso, .bmc_host, .fqdn] | @tsv' "$topo"
+IFS=$'\t' read -r MODE STATIC_ISO BMC_HOST BMC_PORT FQDN < <(
+  jq -r --arg c "$CLUSTER" '.[] | select(.name==$c) | [.mode, .static_iso, .bmc_host, (.bmc_port // 8000), .fqdn] | @tsv' "$topo"
 ) || true
 rm -f "$topo"
 [[ -n "${FQDN:-}" ]] || die "cluster '$CLUSTER' not found in topology (check group_vars/all.yml clusters)"
@@ -41,8 +41,8 @@ if [[ "$STATIC_ISO" == "true" || "$STATIC_ISO" == "True" ]]; then
   log "boot_via=iso: VMs are booting the attached ISO"
 else
   log "boot_via=redfish: serving ISO + driving the BMC"
-  grep -q RedfishVersion < <(curl -sk --max-time 5 "https://${BMC_HOST}:8000/redfish/v1/") \
-    || die "sushy Redfish not reachable at ${BMC_HOST}:8000. Start it: make sushy-install"
+  grep -q RedfishVersion < <(curl -sk --max-time 5 "https://${BMC_HOST}:${BMC_PORT:-8000}/redfish/v1/") \
+    || die "sushy Redfish not reachable at ${BMC_HOST}:${BMC_PORT:-8000}. Start it: make sushy-install"
   trap 'kill "${http_pid:-}" 2>/dev/null || true' EXIT
   # Redfish virtual media is fetched by sushy on the host -> bind loopback only.
   start_http_server "$HTTP_PORT" "$ROOT/build" "127.0.0.1" "discovery_image_${CLUSTER}.iso"

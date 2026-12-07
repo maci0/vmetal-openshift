@@ -29,17 +29,25 @@
       matches another cluster's auto-assigned list position. Pin all clusters or none.
     quiet: true
 
+- name: Validate global masters_schedulable value
+  ansible.builtin.assert:
+    that: (masters_schedulable | default('auto')) in ['auto', true, false]
+    fail_msg: >-
+      global masters_schedulable must be auto|true|false (got '{{ masters_schedulable | default('auto') }}').
+      Per-cluster overrides cannot mask a bad global: topology falls back to it.
+    quiet: true
+
 - name: Validate non-negative node counts + masters_schedulable value
   ansible.builtin.assert:
     that:
       - (item.workers | default(0) | int) >= 0
       - (item.day2_workers | default(0) | int) >= 0
-      - (item.masters_schedulable | default('auto')) in ['auto', true, false]
+      - (item.masters_schedulable | default(masters_schedulable | default('auto'))) in ['auto', true, false]
     fail_msg: >-
       cluster '{{ item.name }}': workers/day2_workers must be >= 0 and
       masters_schedulable must be auto|true|false (got workers={{ item.workers | default(0) }},
       day2_workers={{ item.day2_workers | default(0) }},
-      masters_schedulable={{ item.masters_schedulable | default('auto') }}).
+      masters_schedulable={{ item.masters_schedulable | default(masters_schedulable | default('auto')) }}).
     quiet: true
   loop: "{{ clusters }}"
   loop_control:
@@ -149,6 +157,19 @@
   loop_control:
     label: "{{ item.name }}"
 
+- name: Validate provisioning_network_mode values
+  ansible.builtin.assert:
+    that:
+      - (item.provisioning_network_mode | default(provisioning_network_mode | default('Disabled'))) in ['Disabled', 'Managed']
+    fail_msg: >-
+      cluster '{{ item.name }}': provisioning_network_mode must be Disabled or Managed
+      (got '{{ item.provisioning_network_mode | default(provisioning_network_mode | default('Disabled')) }}').
+      Any other value renders as Disabled in install-config.ipi.yaml.j2, silently dropping Managed provisioning.
+    quiet: true
+  loop: "{{ clusters }}"
+  loop_control:
+    label: "{{ item.name }}"
+
 - name: Validate boot_via pxe is only used with upi
   ansible.builtin.assert:
     that:
@@ -214,14 +235,97 @@
   loop_control:
     label: "{{ item.name }}"
 
-- name: Validate bond modes that break agent IP-collision checks
+- name: Validate global default_bond_mode value
+  ansible.builtin.assert:
+    that: (default_bond_mode | default('active-backup')) in ['active-backup', 'balance-tlb']
+    fail_msg: >-
+      global default_bond_mode must be active-backup or balance-tlb (got
+      '{{ default_bond_mode | default('active-backup') }}'); balance-alb/802.3ad/balance-xor
+      put the bond IP on multiple MACs and fail the agent IP-collision check, and any
+      other value reaches nmstate verbatim.
+    quiet: true
+
+- name: Validate bond modes (only active-backup | balance-tlb reach nmstate)
   ansible.builtin.assert:
     that:
-      - (item.mode | default(default_bond_mode | default('active-backup'))) not in ['balance-alb', '802.3ad', 'balance-xor']
+      - (item.mode | default(default_bond_mode | default('active-backup'))) in ['active-backup', 'balance-tlb']
     fail_msg: >-
       nic_layout bond '{{ item.bond | default("?") }}' uses mode
-      '{{ item.mode | default(default_bond_mode) }}' which puts the bond IP on multiple MACs
-      and fails the agent installer IP-collision check. Use active-backup or balance-tlb.
+      '{{ item.mode | default(default_bond_mode | default('active-backup')) }}'. Only
+      active-backup or balance-tlb keep a single stable MAC; balance-alb/802.3ad/balance-xor
+      put the bond IP on multiple MACs and fail the agent installer IP-collision check.
+      Any other value reaches nmstate verbatim.
+    quiet: true
+  loop: "{{ nic_layout }}"
+  loop_control:
+    label: "{{ item.bond | default(item) }}"
+
+- name: Validate network kinds and required networks
+  ansible.builtin.assert:
+    that:
+      - networks is mapping
+      - "(networks | dict2items | map(attribute='value.kind') | list | difference(['nat', 'isolated', 'l2', 'vlan']) | length) == 0"
+      - "'machine' in networks"
+      - "(networks.machine.cidr | default('') | length) > 0"
+    fail_msg: >-
+      networks must be a map of name -> {cidr, kind, ...} with kind in nat|isolated|l2|vlan,
+      and must define a 'machine' network. A typo'd kind is silently dropped by
+      topology.yml.j2 (only nat/isolated/l2 become libvirt networks), leaving nodes
+      attached to a libvirt network that was never created.
+    quiet: true
+
+- name: Validate disk_bus and disk rotation_rate
+  ansible.builtin.assert:
+    that:
+      - (disk_bus | default('scsi')) in ['scsi', 'sata', 'virtio']
+      - (disk_rotation_rate | default(1) | int) == 1 or ((disk_rotation_rate | int) >= 1025 and (disk_rotation_rate | int) <= 65535)
+    fail_msg: >-
+      disk_bus must be scsi|sata|virtio (got '{{ disk_bus | default('scsi') }}'); it reaches
+      domain.xml.j2 verbatim as the disk bus. disk_rotation_rate must be 1 (SSD) or
+      1025..65535 (HDD rpm), and only applies to scsi/sata (virtio-blk ignores it).
+    quiet: true
+
+- name: Validate disk targets match disk_bus
+  ansible.builtin.assert:
+    that: >-
+      (disk_bus | default('scsi')) != 'virtio' and (item.target is match('^sd[a-z]$'))
+      or (disk_bus | default('scsi')) == 'virtio' and (item.target is match('^vd[a-z]$'))
+      or (disk_bus | default('scsi')) == 'sata' and (item.target is match('^sd[a-z]$'))
+    fail_msg: >-
+      disk '{{ item.suffix | default('?') }}' target '{{ item.target | default('?') }}' does not match
+      disk_bus '{{ disk_bus | default('scsi') }}': scsi/sata targets are sdX, virtio targets are vdX.
+      Fix the target in default_disks/worker_disks/cluster disks, or set disk_bus to match.
+    quiet: true
+  loop: "{{ (default_disks | default([])) + (worker_disks | default([])) }}"
+  loop_control:
+    label: "{{ item.suffix | default(item.target) }}"
+
+- name: Validate per-cluster disk targets match disk_bus
+  ansible.builtin.assert:
+    that: >-
+      (disk_bus | default('scsi')) != 'virtio' and (item.1.target is match('^sd[a-z]$'))
+      or (disk_bus | default('scsi')) == 'virtio' and (item.1.target is match('^vd[a-z]$'))
+      or (disk_bus | default('scsi')) == 'sata' and (item.1.target is match('^sd[a-z]$'))
+    fail_msg: >-
+      cluster '{{ item.0.name }}': disk '{{ item.1.suffix | default('?') }}' target
+      '{{ item.1.target | default('?') }}' does not match disk_bus '{{ disk_bus | default('scsi') }}'
+      (scsi/sata = sdX, virtio = vdX).
+    quiet: true
+  loop: "{{ clusters | subelements('disks', skip_missing=True) + clusters | subelements('worker_disks', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }}/{{ item.1.suffix | default(item.1.target) }}"
+
+- name: Validate nic_layout references defined networks
+  ansible.builtin.assert:
+    that:
+      - item.network | default('') == '' or item.network in networks
+      - item.trunk | default('') == '' or item.trunk in networks
+      - (item.vlans | default([]) | map(attribute='network') | list | difference(networks.keys() | list) | length) == 0
+    fail_msg: >-
+      nic_layout bond '{{ item.bond | default("?") }}' references an undefined network
+      (network='{{ item.network | default('') }}', trunk='{{ item.trunk | default('') }}',
+      vlans={{ item.vlans | default([]) | map(attribute='network') | list }}); defined: {{ networks.keys() | list | join(', ') }}.
+      A dangling reference renders a node without that address/interface and fails late in run.
     quiet: true
   loop: "{{ nic_layout }}"
   loop_control:

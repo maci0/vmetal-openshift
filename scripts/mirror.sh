@@ -100,16 +100,17 @@ if ! grep -qx "$NAME" < <("$ENGINE" ps --filter "name=^/${NAME}$" --filter statu
   # Pinned version+digest (was floating `registry:2`); bump deliberately.
   "$ENGINE" run -d --name "$NAME" --restart unless-stopped --network host \
     -v "$DATA:/var/lib/registry:Z" -v "$CERTS:/certs:ro,Z" \
-    -e "REGISTRY_HTTP_ADDR=0.0.0.0:${PORT}" \
+    -e "REGISTRY_HTTP_ADDR=${GW}:${PORT}" \
     -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/cert.pem \
     -e REGISTRY_HTTP_TLS_KEY=/certs/key.pem \
     docker.io/library/registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373 >/dev/null
   sleep 2
 fi
-# The registry binds 0.0.0.0, so it is reachable on localhost from the host always,
-# and at $REG (the machine gateway) from cluster nodes once that network is up.
-curl -sk --max-time 5 "https://127.0.0.1:${PORT}/v2/" >/dev/null \
-  || die "registry not responding at https://127.0.0.1:${PORT}/v2/"
+# The registry binds the machine gateway only (never 0.0.0.0): reachable at $REG
+# from cluster nodes, and on the host via the same address. Probe with the CA
+# bundle so a TLS regression fails here instead of being masked by -k.
+curl -s --cacert "$CERTS/ca.pem" --max-time 5 "https://${REG}/v2/" >/dev/null \
+  || die "registry not responding at https://${REG}/v2/"
 log "Registry up: https://${REG} (CA: $CERTS/ca.pem)"
 [[ "$ACTION" == "up" ]] && exit 0
 
@@ -125,7 +126,7 @@ if [[ "$ACTION" == "operators" ]]; then
   WORK="$ROOT/build/mirror/ocmirror"; mkdir -p "$WORK"
   log "Mirroring operator catalog + packages into $REG (large, slow)"
   "$OCM" --config "$IMGSET" --workspace "file://$WORK" \
-    --authfile pull-secret.json --dest-tls-verify=false "docker://$REG" --v2
+    --authfile pull-secret.json --dest-tls-verify=true "docker://$REG" --v2
   log "Operators mirrored. Apply the cluster side:"
   log "  oc apply -f clusters/$CLUSTER/operator-catalog.yaml   # CatalogSource + ImageDigestMirrorSet"
   log "Then make lvms/metallb/virt use source: vmetal-operators automatically (disconnected)."
@@ -139,7 +140,7 @@ fi
 VER="${OCP_VERSION:-$("$OI" version | awk '/^openshift-install/{print $2; exit}')}"
 [[ -n "$VER" ]] || die "could not determine OCP version"
 log "Mirroring OpenShift $VER release into $REG/openshift/release (large, slow)"
-"$OC" adm release mirror --insecure \
+"$OC" adm release mirror --certificate-authority="$CERTS/ca.pem" \
   --registry-config=pull-secret.json \
   --from="quay.io/openshift-release-dev/ocp-release:${VER}-${ARCH}" \
   --to="${REG}/openshift/release" \

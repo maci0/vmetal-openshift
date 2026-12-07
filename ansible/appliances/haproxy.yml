@@ -62,7 +62,17 @@
             docker_host: "{{ docker_host }}"
           register: hap
 
+        # `hap is succeeded` only proves the module call returned; a container
+        # that exited on a bad config still passes it. Probe the api port the
+        # same way installers do, so a dead HAProxy fails here, not later.
+        - name: HAProxy api port accepts connections
+          ansible.builtin.wait_for:
+            host: 127.0.0.1
+            port: 6443
+            timeout: 30
+          register: hap_port
+
         - name: HAProxy is up
           ansible.builtin.debug:
             msg: "HAProxy {{ container_name }} up (api 6443, machine-config 22623, ingress 80/443)"
-          when: hap is succeeded
+          when: hap is succeeded and hap_port is succeeded

@@ -237,7 +237,7 @@ spec:
         resources: {requests: {memory: 512Mi}}
         devices: {disks: [{name: cd, disk: {bus: virtio}}, {name: data, disk: {bus: virtio}}]}
       volumes:
-        - {name: cd, containerDisk: {image: quay.io/kubevirt/cirros-container-disk-demo}}
+        - {name: cd, containerDisk: {image: quay.io/kubevirt/cirros-container-disk-demo@sha256:0e5ac38b20abcc7752293425b239a147868facd62cd5030dede6da6f2fc526a1}}
         - {name: data, dataVolume: {name: testvm-data}}
   dataVolumeTemplates:
     - metadata: {name: testvm-data}

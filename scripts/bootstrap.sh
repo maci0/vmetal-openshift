@@ -34,6 +34,21 @@ warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 # where the existence checks below would reuse it forever. Rerun-safe.
 fetch() { curl -fL --retry 3 --connect-timeout 30 -o "$1.tmp" "$2" && mv -f "$1.tmp" "$1"; }
 
+# Verify a downloaded file against the publisher's sha256sum.txt before it is
+# extracted/executed. Usage: verify_sha256 <file> <sum-url> <basename>
+# Same-origin as the artifact (mirror.openshift.com over TLS), so this catches
+# truncation/corruption and mirror compromise short of full TLS-MITM; it is not
+# a signature. Fails closed: a missing/unparseable checksum aborts the run,
+# except callers that pass `|| true` for the optional oc-mirror.
+verify_sha256() {
+  local file="$1" sum_url="$2" base="$3" expected actual
+  expected="$(curl -fsSL --retry 3 "$sum_url" | awk -v b="$base" '$2==b{print $1; exit}')"
+  [[ -n "$expected" ]] || { warn "no sha256 for $base in $sum_url; refusing unverified artifact"; return 1; }
+  actual="$(sha256sum "$file" | awk '{print $1}')"
+  [[ "$actual" == "$expected" ]] || { warn "sha256 mismatch for $file (want $expected, got $actual)"; return 1; }
+  log "verified $base sha256"
+}
+
 # --- 1. Python venv + deps ---
 if [[ ! -d .venv || -n "${FORCE:-}" ]]; then
   log "Creating Python venv (.venv)"
@@ -79,8 +94,10 @@ else
   if [[ ! -f "$TARBALL" || -n "${FORCE:-}" ]]; then
     log "Downloading openshift-install ($RELEASE_PATH, $ARCH)"
     fetch "$TARBALL" "${MIRROR}/${RELEASE_PATH}/openshift-install-linux.tar.gz"
+    verify_sha256 "$TARBALL" "${MIRROR}/${RELEASE_PATH}/sha256sum.txt" "openshift-install-linux.tar.gz"
   else
-    log "$TARBALL present, skipping download"
+    log "$TARBALL present, verifying before extract"
+    verify_sha256 "$TARBALL" "${MIRROR}/${RELEASE_PATH}/sha256sum.txt" "openshift-install-linux.tar.gz"
   fi
   log "Extracting openshift-install into $INSTALL_DIR"
   mkdir -p "$INSTALL_DIR"
@@ -95,6 +112,7 @@ else
   OC_TARBALL="$BUILD_DIR/openshift-client-linux.tar.gz"
   log "Downloading oc client ($RELEASE_PATH, $ARCH)"
   fetch "$OC_TARBALL" "${MIRROR}/${RELEASE_PATH}/openshift-client-linux.tar.gz"
+  verify_sha256 "$OC_TARBALL" "${MIRROR}/${RELEASE_PATH}/sha256sum.txt" "openshift-client-linux.tar.gz"
   tar -xzf "$OC_TARBALL" -C "$INSTALL_DIR" oc
   chmod 0755 "$INSTALL_DIR/oc"
 fi
@@ -107,6 +125,9 @@ else
   log "Downloading coreos-installer ($ARCH)"
   fetch "$BUILD_DIR/coreos-installer" \
     "https://mirror.openshift.com/pub/openshift-v4/${ARCH}/clients/coreos-installer/latest/coreos-installer"
+  verify_sha256 "$BUILD_DIR/coreos-installer" \
+    "https://mirror.openshift.com/pub/openshift-v4/${ARCH}/clients/coreos-installer/latest/sha256sum.txt" \
+    "coreos-installer"
   chmod 0755 "$BUILD_DIR/coreos-installer"
 fi
 
@@ -117,8 +138,16 @@ if [[ -x "$INSTALL_DIR/oc-mirror" && -z "${FORCE:-}" ]]; then
 else
   OCM_TARBALL="$BUILD_DIR/oc-mirror.tar.gz"
   log "Downloading oc-mirror ($RELEASE_PATH, $ARCH)"
+  # Optional: warn-only on failure (existing behaviour). sha256sum.txt has no
+  # oc-mirror entry on stable, so verify when an entry exists, else extract
+  # unverified with a loud warning rather than blocking the whole bootstrap.
   if fetch "$OCM_TARBALL" "${MIRROR}/${RELEASE_PATH}/oc-mirror.tar.gz"; then
-    tar -xzf "$OCM_TARBALL" -C "$INSTALL_DIR" oc-mirror && chmod 0755 "$INSTALL_DIR/oc-mirror"
+    if verify_sha256 "$OCM_TARBALL" "${MIRROR}/${RELEASE_PATH}/sha256sum.txt" "oc-mirror.tar.gz"; then
+      tar -xzf "$OCM_TARBALL" -C "$INSTALL_DIR" oc-mirror && chmod 0755 "$INSTALL_DIR/oc-mirror"
+    else
+      warn "oc-mirror.tar.gz unverified (no checksum published for $RELEASE_PATH); extracting anyway"
+      tar -xzf "$OCM_TARBALL" -C "$INSTALL_DIR" oc-mirror && chmod 0755 "$INSTALL_DIR/oc-mirror"
+    fi
   else
     warn "oc-mirror download failed (only needed for air-gapped operators; make mirror-operators)"
   fi

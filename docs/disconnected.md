@@ -72,7 +72,7 @@ cp certs/mirror/cert.pem certs/mirror/ca.pem
 docker rm -f vmetal-mirror 2>/dev/null || true   # re-run safe
 docker run -d --name vmetal-mirror --network host \
   -v "$PWD/build/mirror/data:/var/lib/registry:Z" -v "$PWD/certs/mirror:/certs:ro,Z" \
-  -e REGISTRY_HTTP_ADDR=0.0.0.0:5000 \
+  -e REGISTRY_HTTP_ADDR=${GW}:5000 \
   -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/cert.pem \
   -e REGISTRY_HTTP_TLS_KEY=/certs/key.pem \
   docker.io/library/registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
@@ -81,12 +81,13 @@ docker run -d --name vmetal-mirror --network host \
 (This snippet mirrors `scripts/mirror.sh`; prefer `make mirror` so the pin and
 TLS cert generation stay in one place.)
 
-**c. The mirror** itself, using your pull secret for quay.io (`--insecure` skips
-TLS verify against the self-signed registry):
+**c. The mirror** itself, using your pull secret for quay.io (`--certificate-authority`
+verifies the self-signed registry against the CA emitted in step a, rather than
+skipping TLS verify with `--insecure`):
 
 ```bash
 VER=4.22.0
-oc adm release mirror --insecure \
+oc adm release mirror --certificate-authority=certs/mirror/ca.pem \
   --registry-config=pull-secret.json \
   --from="quay.io/openshift-release-dev/ocp-release:${VER}-x86_64" \
   --to="${GW}:5000/openshift/release" \

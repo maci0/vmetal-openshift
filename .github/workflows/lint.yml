@@ -26,15 +26,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      # SHA-pinned (v7.0.0); bump deliberately, then re-run `make lint`.
+      # SHA-pinned (v7.0.0 = 9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0); tag moves
+      # must be a deliberate bump, not a silent retag (then re-run `make lint`).
+      # No credentials needed beyond checkout, so do not persist the token
+      # in .git/config (persist-credentials: false below).
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set SOURCE_DATE_EPOCH from HEAD commit
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
 
-      # SHA-pinned (v7.1.0); caches uv-managed Python packages between runs.
+      # SHA-pinned (v7.1.0 = 3259c6206f993105e3a61b142c2d97bf4b9ef83d); caches
+      # uv-managed Python packages between runs, keyed on requirements*.txt
+      # (setup-uv default glob); the pip install below resolves exact pins.
       - uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
         with:
           version: "0.13.10"

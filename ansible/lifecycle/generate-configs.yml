@@ -3,6 +3,7 @@
 # root. Output: clusters/<name>/.
 #   agent clusters -> install-config.yaml (agent flavor) + agent-config.yaml
 #                     + baremetalhosts.yaml (Day-2 BMC adoption)
+#   upi clusters   -> install-config.yaml (platform: none) + baremetalhosts.yaml
 #   ipi clusters   -> install-config.yaml (baremetal hosts[] with BMC)
 #
 #   ansible-playbook generate-configs.yml

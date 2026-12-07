@@ -21,7 +21,7 @@ base_domain: ocp.lab            # default; override per cluster
 # instead of all crammed into 192.168/16:
 #   machine      10.{c}.0.0/24     data/rendezvous net (VIP, DHCP, DNS)
 #   storage      10.{c}.10.0/24    dedicated storage net
-#   oob/BMC      172.16.{c}.0/24   out-of-band management (Redfish lives here)
+#   oob/BMC      172.16.{c}.0/24   host-only net; Redfish URLs use the machine gateway `.1` (see sushy_port below)
 #   provisioning 172.22.{c}.0/24   metal3-conventional provisioning range
 # `{c}` is the cluster index, so clusters never overlap. All nets are /24.
 # Tidy host-octet layout on the machine net:

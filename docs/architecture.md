@@ -15,7 +15,7 @@ never hardcoded, see `ansible/group_vars/all.yml`):
 |---------|------------------------|-----------|---------|
 | `machine` | `10.{c}.0.0/24` | **bond0** (2 NICs onboard, untagged, NAT) | API + ingress VIP, DHCP, DNS, rendezvous |
 | `provisioning` | `172.22.{c}.0/24` | **bond0.20** (VLAN, onboard) | optional PXE (metal3 range) |
-| `oob` | `172.16.{c}.0/24` | host only (no guest NIC) | BMC / Redfish management LAN |
+| `oob` | `172.16.{c}.0/24` | host only (no guest NIC) | reserved management LAN; BMC URLs use the machine gateway `.1`, not this net |
 | `storage` | `10.{c}.10.0/24` | **bond1.30** (VLAN, MTU 9000) | storage (ODF/RWX) |
 | `migration` | `10.{c}.20.0/24` | **bond1.40** (VLAN, MTU 9000) | VM live-migration (CNV) |
 
@@ -82,8 +82,8 @@ L2 needs no router (ARP, single owner). BGP uses an off-link pool so reachabilit
 `make metallb-bgp-down` stops it. Verify the path:
 
 ```bash
-docker exec vmetal-frr-<cluster> vtysh -c 'show bgp summary'        # speakers as dynamic neighbours, Established
-docker exec vmetal-frr-<cluster> vtysh -c 'show bgp ipv4 unicast'   # the LB /32, multipath
+podman exec vmetal-frr-<cluster> vtysh -c 'show bgp summary'        # or: docker exec … (whichever runtime started it); speakers Established
+podman exec vmetal-frr-<cluster> vtysh -c 'show bgp ipv4 unicast'   # the LB /32, multipath
 ip route show 198.51.100.0                                          # zebra-installed, N ECMP next-hops
 curl http://<assigned-LB-IP>:8080                                   # reachable only via the BGP route
 ```
@@ -93,7 +93,7 @@ node with five ECMP next-hops in the host kernel, and the off-link IP reachable.
 
 ## Sushy Redfish emulation
 
-`openshift-install` thinks it is driving real baremetal BMCs over the **OOB LAN**.
+`openshift-install` thinks it is driving real baremetal BMCs over the **machine gateway** (`10.<c>.0.1`), where sushy binds (nodes cannot reach the host-only `oob` net).
 `sushy-emulator` exposes a **Redfish API** (TLS) and translates power /
 virtual-media calls into **libvirt** operations. The KVM domains *are* the
 "baremetal" nodes, each with **bonded NICs** on the data networks.

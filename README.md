@@ -216,7 +216,7 @@ Per cluster, diverse RFC1918 blocks (`{c}` = cluster index):
 |---------|--------|-----------|---------|
 | `machine` | `10.{c}.0.0/24` | bond0 (untagged, NAT) | api + ingress VIP, DHCP, DNS, rendezvous |
 | `provisioning` | `172.22.{c}.0/24` | bond0.20 (VLAN, onboard) | optional PXE (metal3 range) |
-| `oob` | `172.16.{c}.0/24` | host only | BMC / Redfish management LAN |
+| `oob` | `172.16.{c}.0/24` | host only (no guest NIC) | reserved management LAN; BMC URLs use the machine gateway `.1` (below), not this net |
 | `storage` | `10.{c}.10.0/24` | bond1.30 (VLAN, jumbo) | storage (ODF/RWX) |
 | `migration` | `10.{c}.20.0/24` | bond1.40 (VLAN, jumbo) | VM live-migration (CNV) |
 
@@ -302,7 +302,7 @@ make sushy                                   # render sushy/conf.py + unit + bmc
 make bmc CLUSTER=cluster0 BMC_ACTION=on     # status | on | off | reset | boot-iso
 make adopt CLUSTER=cluster0                  # in-cluster BMH power mgmt (baremetal only)
 ```
-BMC URLs are `redfish-virtualmedia://172.16.<c>.1:8000/redfish/v1/Systems/<uuid>`.
+BMC URLs are `redfish-virtualmedia://10.<c>.0.1:8000/redfish/v1/Systems/<uuid>` (machine gateway; nodes have no route to the host-only `oob` net).
 
 ## ⚡ Memory optimization
 

@@ -143,7 +143,7 @@ BareMetalHost CRD, so upi nodes can be adopted for power management with
 ## What the lab wires either way
 
 * Deterministic libvirt domain UUID per node, so the Redfish System URL is stable.
-* Per-node BMC URL on the OOB LAN: `redfish-virtualmedia://172.16.<c>.1:8000/redfish/v1/Systems/<uuid>`.
+* Per-node BMC URL on the machine gateway (`10.<c>.0.1`): `redfish-virtualmedia://10.<c>.0.1:8000/redfish/v1/Systems/<uuid>` (nodes cannot reach the host-only `oob` net).
 * sushy-emulator config + systemd unit (`make sushy`).
 * Power / virtual-media control: `make bmc CLUSTER=c BMC_ACTION=on|off|reset|boot-iso`.
 

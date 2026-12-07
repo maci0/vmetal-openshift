@@ -4,7 +4,7 @@
 #   ansible-playbook sushy.yml
 # Then either run it directly:
 #   sushy-emulator --config ../sushy/conf.py \
-#     --ssl-certificate ../localhost-cert.pem --ssl-key ../localhost-key.pem -i 0.0.0.0
+#     --ssl-certificate ../certs/localhost-cert.pem --ssl-key ../certs/localhost-key.pem -i 0.0.0.0
 # or install the user service:
 #   mkdir -p ~/.config/systemd/user
 #   cp ../sushy/sushy-emulator.service ~/.config/systemd/user/

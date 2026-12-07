@@ -113,7 +113,7 @@ Default lab `cluster0` = **SNO + 2 day-2 workers** (edge pattern).
 | OpenShift Virtualization | VMs on the cluster, live migration |
 
 Declarative work is Ansible modules (`community.libvirt` / `kubernetes.core` /
-`community.docker`), no shelling out; bash only wraps `openshift-install` + `oc adm`.
+`community.docker`); bash wraps `openshift-install` + `oc adm`, with `command` only in `day2/optimize.yml` for `zramctl`/`mkswap`/`swapon` (no module).
 
 ---
 

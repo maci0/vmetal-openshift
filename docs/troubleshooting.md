@@ -14,7 +14,7 @@ Run `make check` first; it catches most environment problems up front.
   should return JSON with `RedfishVersion`.
 * **`make bmc` virtual-media insert fails**: the ISO must be served over HTTP.
   Serve `build/`: run `python -m http.server 8099 --directory build` and pass
-  `-e iso_base_url=http://<host-on-OOB-LAN>:8099`. sushy fetches the image by URL.
+  `-e iso_base_url=http://<host-on-machine-gateway>:8099`. sushy fetches the image by URL.
 * **Redfish 500 `Cannot write data: Broken pipe`** on power / virtual-media: sushy
   holds one long-lived libvirt connection, and restarting the libvirt daemons
   (e.g. enabling `virtqemud.socket` / `make check`'s modular-daemon fix) breaks it.
@@ -34,7 +34,7 @@ Run `make check` first; it catches most environment problems up front.
   bypassing metal3:
   ```bash
   curl -sk -X POST -H 'Content-Type: application/json' -d '{"ResetType":"On"}' \
-    https://<oob-ip>:8000/redfish/v1/Systems/<node-uuid>/Actions/ComputerSystem.Reset
+    https://<machine-gateway-ip>:8000/redfish/v1/Systems/<node-uuid>/Actions/ComputerSystem.Reset
   # or: make bmc CLUSTER=<c> BMC_ACTION=on
   ```
   Once the node rejoins and the webhook reschedules, set `online: true` again so

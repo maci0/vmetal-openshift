@@ -39,7 +39,7 @@ For single-node clusters both VIPs collapse onto the node IP (no LB).
 | `boot_via` | `redfish` | boot delivery: `redfish` (sushy virtual media), `iso` (attach directly, agent), or `pxe` (UEFI netboot, upi only) |
 | `sushy_port` | `8000` | Redfish endpoint port |
 | `bmc_username` / `bmc_password` | `admin` / `password` | BMC creds in configs (sushy ignores) |
-| `pxe_http_port` | `8099` | PXE/UPI HTTP port: topology dnsmasq `dhcp-boot` + `build-pxe.sh`/`install-upi.sh` read it from topology; env `HTTP_PORT` must match (scripts fail fast on mismatch) |
+| `pxe_http_port` | `8099` | PXE/UPI HTTP port: topology dnsmasq `dhcp-boot` URL for `boot.ipxe` + `build-pxe.sh`/`install-upi.sh` read it from topology; env `HTTP_PORT` must match (scripts fail fast on mismatch) |
 | `provisioning_network_mode` | `Disabled` | IPI provisioning: `Disabled` or `Managed` |
 | `control_plane_count_default` | `3` | control plane size when a cluster omits `control_plane` |
 | `masters_schedulable` | `auto` | `auto` (schedulable only when no workers) / `true` / `false` |
@@ -51,9 +51,9 @@ For single-node clusters both VIPs collapse onto the node IP (no LB).
 | `ocp_minor` | `""` | OCP minor (e.g. `"4.22"`) for the operator catalog index tag; set for fully air-gapped Day-2 operators (`make mirror-operators`). Empty = release-only disconnect (see [disconnected](disconnected.md)) |
 | `metallb_bgp_node_asn` | `64512` | MetalLB speaker ASN in BGP mode (`make metallb-bgp`) |
 | `metallb_bgp_router_asn` | `64513` | host FRR router ASN in BGP mode |
-| `metallb_channel` / `lvms_channel` / `cnv_channel` / `mtv_channel` | `""` | operator subscription channel pin; empty = OLM `defaultChannel` |
-| `lvms_device` | `""` | pin one LVMS device path; empty = LVMS auto-uses all unused disks |
-| `cnv_migration_network` | `false` | emit CNV migration NAD / hyperconverged wiring on the migration VLAN (see [virtualization](virtualization.md)) |
+| `metallb_channel` / `lvms_channel` / `cnv_channel` / `mtv_channel` | `""` | operator subscription channels; empty = OLM `defaultChannel` (pin only to force one, e.g. where the channel lags the OCP minor) |
+| `lvms_device` | `""` | pin one LVMS device path; empty = LVMS auto-uses all unused disks (prefer empty: `/dev/sdX` is not stable under virtio-scsi) |
+| `cnv_migration_network` | `false` | emit CNV migration NAD / hyperconverged wiring on the migration VLAN (see [virtualization](virtualization.md)); `false` = default network |
 
 ## Per-node sizing
 
@@ -87,6 +87,7 @@ For single-node clusters both VIPs collapse onto the node IP (no LB).
 | `master_vcpus` / `worker_vcpus` | no | per-role vCPUs (falls back to `vcpus` -> `default_vcpus`) |
 | `day2_workers` | no | extra workers added after install with `make workers-add` (use worker sizing); `make workers-remove` tears them down. With `control_plane: 1`, `workers: 0` this gives an edge-style single control plane + workers |
 | `provisioning_network_mode` | no | per-cluster IPI provisioning mode |
+| `upi_install_disk` | no | UPI PXE install disk (e.g. `/dev/sda`); unset = first node's OS disk target in `build-pxe.sh` |
 | `subnet_index` | no | pin the `{c}` index for this cluster's subnets/MACs (stable if the list reorders) |
 | `upi_install_disk` | no | UPI install disk (e.g. `/dev/sda`); default = first node disk from topology |
 

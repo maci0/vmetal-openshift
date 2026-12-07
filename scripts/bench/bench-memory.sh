@@ -88,10 +88,13 @@ ksm_converge() {  # wait until pages_sharing stops growing (dedup converged), ma
   log "KSM converged: $(( $(cat /sys/kernel/mm/ksm/pages_sharing) * 4 / 1024 ))MiB merged (scan dialed down)"
 }
 
+# Swap used in MiB from /proc/meminfo (portable; busybox/procps `free` output differs).
+swap_used_mib() { awk '/^SwapTotal:/{t=$2} /^SwapFree:/{f=$2} END{printf "%d", (t-f)/1024}' /proc/meminfo; }
+
 zram_converge() {  # wait until the squeeze finishes evicting cold pages to zram
   local prev=-1 cur stable=0 converged=0
   for _ in $(seq 1 72); do   # up to ~6min
-    cur=$(free -m | awk '/Swap/{print $3}')
+    cur=$(swap_used_mib)
     if [[ "$prev" -ge 0 ]] && [[ $(( cur>prev ? cur-prev : prev-cur )) -lt 100 ]]; then
       stable=$((stable + 1)); [[ "$stable" -ge 3 ]] && { converged=1; break; }
     else stable=0; fi
@@ -102,7 +105,7 @@ zram_converge() {  # wait until the squeeze finishes evicting cold pages to zram
       || die "zram squeeze did not settle in ~6min; refusing to measure an unsettled state (BENCH_ALLOW_UNCONVERGED=1 to override)"
     log "WARN: zram not settled; measuring anyway (BENCH_ALLOW_UNCONVERGED=1)"
   fi
-  log "zram settled: $(free -m | awk '/Swap/{print $3}')MiB compressed in"
+  log "zram settled: $(swap_used_mib)MiB compressed in"
 }
 
 set_zram_algo() {  # reset zram0 with compression algorithm $1 (drains swap first)
@@ -176,7 +179,7 @@ mem_row() {  # vm_rss_MiB ksm_saved_MiB zram_data_MiB zram_compr_MiB ratio swap_
   ksm=$(( $(cat /sys/kernel/mm/ksm/pages_sharing 2>/dev/null||echo 0) * 4 / 1024 ))
   read -r orig compr rest < "$ZSYS/mm_stat"
   zdata=$(( orig / 1024 / 1024 )); zcompr=$(( compr / 1024 / 1024 ))
-  swu=$(free -m | awk '/Swap/{print $3}')
+  swu=$(swap_used_mib)
   ratio="n/a"; [[ "$zcompr" -gt 0 ]] && ratio=$(awk "BEGIN{printf \"%.1fx\", $zdata/$zcompr}")
   echo "$used $ksm $zdata $zcompr $ratio $swu"
 }

@@ -154,14 +154,17 @@ elif have openshift-install; then pass "openshift-install on PATH"
 else warn "openshift-install missing (run scripts/bootstrap.sh)"; fi
 
 echo "== capacity =="
-if have free; then
-  ram=$(free -g | awk '/^Mem:/{print $2}')
+# /proc/meminfo MemTotal (kB), not `free`: busybox free units/suffixes differ.
+if [[ -r /proc/meminfo ]]; then
+  ram=$(( $(awk '/^MemTotal:/{print $2}' /proc/meminfo) / 1024 / 1024 ))
   if (( ram >= 32 )); then pass "RAM ${ram}GiB"
   elif (( ram >= 20 )); then warn "RAM ${ram}GiB: ok for SNO, tight for 3-node"
   else bad "RAM ${ram}GiB: a single node wants ~32GiB"; fi
 fi
 if [[ -d /var/lib/libvirt/images ]]; then
   free_g=$(df -BG --output=avail /var/lib/libvirt/images 2>/dev/null | tail -1 | tr -dc '0-9')
+  # Busybox df has no --output: fall back to the default table ($4 = avail).
+  [[ -n "$free_g" ]] || free_g=$(df -BG /var/lib/libvirt/images 2>/dev/null | awk 'NR==2{print $4}' | tr -dc '0-9')
   if [[ -n "$free_g" ]] && (( free_g >= 200 )); then pass "image pool free ${free_g}GiB"
   else warn "image pool free ${free_g:-?}GiB: disks are thin-provisioned (128+1024GiB each) but plan headroom"; fi
 fi

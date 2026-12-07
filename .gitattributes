@@ -5,3 +5,8 @@ hooks/qemu text eol=lf
 Makefile text eol=lf
 tools/*.py text eol=lf
 tests/*.py text eol=lf
+# Configs parsed verbatim on the Linux host (FRR daemons file, libvirt domain XML):
+# CRLF inside zebra_options/bgpd_options breaks FRR startup.
+ansible/templates/frr/daemons text eol=lf
+ansible/templates/libvirt/domain.xml.j2 text eol=lf
+ansible/templates/libvirt/network.xml.j2 text eol=lf

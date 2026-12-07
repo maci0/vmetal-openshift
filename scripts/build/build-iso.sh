@@ -44,8 +44,8 @@ fi
 log "Building discovery ISO ($("$OI" version | head -1))"
 "$OI" --dir "$CLUSTER_DIR" agent create image
 
-iso="$(find "$CLUSTER_DIR" -maxdepth 1 -name 'agent.*.iso' -printf '%T@ %p\n' 2>/dev/null \
-        | sort -rn | head -1 | cut -d' ' -f2-)"
+# ls -t (newest first), not find -printf: busybox/musl find has no -printf.
+iso="$(ls -t "$CLUSTER_DIR"/agent.*.iso 2>/dev/null | head -1)"
 [[ -n "$iso" ]] || die "openshift-install did not produce an ISO"
 
 dest="$ROOT/build/discovery_image_${CLUSTER}.iso"

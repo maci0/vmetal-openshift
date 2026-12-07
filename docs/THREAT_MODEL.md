@@ -1,6 +1,6 @@
 # Threat model: vmetal-openshift
 
-<sub>[Home](../README.md) · [Architecture](architecture.md) · [Requirements](requirements.md) · **Threat model** · [Cloud](cloud.md)</sub>
+<sub>[Home](../README.md) · [Architecture](architecture.md) · [Requirements](requirements.md) · [IPI vs agent](ipi-vs-agent.md) · [Fidelity](fidelity.md) · [Disconnected](disconnected.md) · [Variables](variables.md) · [Examples](examples.md) · [Memory](memory-optimization.md) · [Virtualization](virtualization.md) · [Resilience](resilience.md) · [Cloud](cloud.md) · [Troubleshooting](troubleshooting.md) · **Threat model**</sub>
 
 Living model for a single-host KVM lab that emulates baremetal OpenShift.
 Every entry point, boundary, and mitigation below carries a file reference so
@@ -9,6 +9,8 @@ the next pass can re-verify it against code. Last reviewed: 2026-12-07
 `Makefile`, `scripts/lib.sh`, `ansible/appliances/`, or `ansible/lifecycle/sushy.yml`).
 
 Scope rule: this document records threats and gaps. It does not fix them.
+It does not claim mitigations the code does not implement, and no owner
+or review cadence is named; none exists in the repo yet.
 Point fixes belong to sec-review; this model is what aims that review.
 
 ## Risk-ranked summary
@@ -30,6 +32,8 @@ host, nets stay internal". Each item names the drift that makes it live.
 | 7 | Blanket CSR auto-approval during UPI install: every Pending CSR approved, no requester/subject check | Medium (time-boxed install window); impact = rogue kubelet cert / cluster membership | `scripts/approve-csrs.sh:39-45` approves all Pending; launched by `scripts/install-upi.sh:81-85` |
 | 8 | Machine network NATs to the host LAN by default: guest egress reaches LAN/internet unless operator flips to `isolated` | Low-medium; impact = compromised/rogue guest pivots outward; "air gap" is opt-in, not default | `ansible/group_vars/all.yml:39` (`kind: nat`); `ansible/templates/libvirt/network.xml.j2:2-8` (NAT forward); `docs/disconnected.md:116-124` says flip to `isolated` manually |
 | 9 | Secrets at rest on the operator host, plaintext: `pull-secret.json`, `certs/*-key.pem`, `clusters/*/auth/` (kubeconfig + kubeadmin), `topology.json` | Low (requires local/host compromise first); impact = full cluster + registry entitlement | `.gitignore:2-26` excludes them from git; `ansible/lifecycle/generate-configs.yml:51,63,97,194` renders secret-bearing configs `0600`; `ansible/lifecycle/dump-topology.yml:19` is `0600`; but `scripts/creds.sh:29` prints kubeadmin password to stdout |
+| 10 | Cluster tenant escape via privileged pod security contexts: LVMS/NFS namespaces enforce `pod-security.kubernetes.io/enforce: privileged`; NFS provisioner runs a `:latest` image | Medium; impact = workload code starts near-host-privileged inside the cluster | `ansible/templates/install/lvms-operator.yaml.j2:10-11`; `ansible/appliances/nfs.yml:78-88`, `ansible/appliances/nfs.yml:19` |
+| 11 | VM VNC graphics exposed with no password: `port="-1" autoport="yes"` in domain template | Low-medium; impact = unauthenticated console access to any node VM | `ansible/templates/libvirt/domain.xml.j2:90` |
 
 No risk ranking beyond this table, owner, or review cadence is invented here.
 Those are organizational decisions; the repo currently names none (see
@@ -67,6 +71,8 @@ Network listeners:
 | Host HAProxy (UPI external LB) | host net, `*:6443`, `*:22623`, `*:80`, `*:443` | `ansible/appliances/haproxy.yml:45-54`; `ansible/templates/install/haproxy.cfg.j2:23-50` |
 | NFS-Ganesha | host net `:2049`, export `*(rw,...,no_root_squash)` | `ansible/appliances/nfs.yml:69-77` |
 | FRR/zebra BGP peer | host net, dynamic listen on machine CIDR, eBGP no policy/auth | `ansible/appliances/metallb-bgp.yml:97-107`; `ansible/templates/frr/frr.conf.j2:11-13` |
+| VM VNC graphics | `port="-1" autoport="yes"`, no password in template (libvirt default listen) | `ansible/templates/libvirt/domain.xml.j2:90` |
+| Container runtime sockets; GitHub Actions lint (tag-pinned checkout/setup-uv, no secrets) | `/var/run/docker.sock`/podman socket; CI on push/PR | `ansible/tasks/container_runtime.yml:10-20`; `.github/workflows/lint.yml` |
 | OpenShift API/insight via VIPs (guest-side) | keepalived VIPs `.5`/`.6` or host HAProxy (above); kubeadmin/kubeconfig from `clusters/*/auth/` | `ansible/group_vars/all.yml:26-31`; `scripts/creds.sh` |
 
 Host / operator entry points:
@@ -213,7 +219,8 @@ first crosses a boundary above with the validation (or lack of it) named there.
 | TLS private keys: sushy localhost, mirror CA/key | `certs/` (gitignored) | Impersonate BMC/registry; trusted by guests via `additionalTrustBundle` (mirror CA) |
 | Node VM disks/images (`/var/lib/libvirt/images/*.qcow2`), BRIDGE/NFS export data | host storage pool; `build/nfs-export/<c>/` (`0777`) | Data theft/corruption; NFS `no_root_squash` widens write impact |
 | Boot media + ignition (PXE mode) | `build/` served over HTTP | Secret disclosure (ignition) + boot-time code exec (media) |
-| Availability of the single host | one machine runs everything | Host down = all clusters down; no HA by design (lab) |
+| Availability of the single host | one machine runs everything | Host down = all clusters down; no HA by design (lab). `make down`/cleanup or a wedged appliance denies all clusters at once; no quotas bound node counts/sizes beyond `validate.yml` octet checks |
+| Reputation/abuse egress | NAT machine net egresses to host LAN/internet (`ansible/group_vars/all.yml:39`, `kind: nat`) | Compromised guest has host's egress IP; reputation/abuse risk |
 
 Assets the code holds that a casual reading misses: the mirror registry CA
 (trusted by every node once injected), the BGP-learned route table in the
@@ -265,6 +272,10 @@ Existing controls, mapped to what they actually cover:
 | Selective TLS: mirror registry serves TLS with SAN-pinned cert; nodes trust it via `additionalTrustBundle` | B6 registry hop confidentiality *if* clients verify — but mirroring commands disable verify (risk #3) | `scripts/mirror.sh:59-95`; `install-config.yaml.j2:38-41` |
 | Offline lint gate (ansible-lint production, shellcheck, ruff/black/mypy, render checks) in CI | Regressions in playbooks/scripts; not a runtime control | `.github/workflows/lint.yml`; `scripts/lint.sh` |
 | `externallyProvisioned: true` on Day-2 BMHs | metal3 reimaging a running node via BMH enrollment | `ansible/templates/install/baremetalhosts.yaml.j2:24-28`; `ansible/day2/adopt.yml` (patch path) |
+| TLS on sushy + mirror (self-signed, 365/3650 days), pinned Ansible/Python deps, FRR/provisioner image pins — gaps: clients disable verification (risk #3); installer binaries and `:latest/:lts/:2` images unpinned/unverified (risk #6) | Passive sniffing on those hops; supply-chain drift for pinned items | `scripts/bootstrap.sh:104-111`; `scripts/mirror.sh:80-86`; `ansible/requirements.yml`; `requirements*.txt` |
+| SELinux `:Z` relabel on appliance binds — gap: harmless elsewhere; container capabilities remain privileged | Confinement on enforcing hosts | `ansible/appliances/*.yml` volumes |
+| SSH public key only (`id_ed25519.pub`) into install-config — gap: key path is operator-chosen | Node access auth; no private-key handling in repo | `ansible/lifecycle/generate-configs.yml:16`; `ansible/templates/install/install-config.yaml.j2:2,66` |
+| Cloud doc SSH(22)-only security group (advice only) — gap: nothing in-repo enforces it; in-VM `0.0.0.0` binds rely on it entirely | Cloud ingress scoping | `docs/cloud.md:103-104` |
 
 False-claim catch (highest value, per review charter): **no doc in this repo
 claims mitigations the code contradicts, because no security doc existed.**
@@ -279,13 +290,18 @@ The drift found instead is in prose adjacent to security:
   any reader inferring "BMC is authenticated" from the presence of
   `bmc_username`/`bmc_password` in configs would be wrong. This model is the
   correction of record.
+- `docs/fidelity.md` ("Secure Boot available in firmware but not enabled
+  on the domains") and `docs/cloud.md` (SSH-only ingress) were checked
+  and are accurate as stated (domain template sets no `secureboot`). These
+  were the only security-adjacent claims found that verify; the items
+  above are the false/overstated ones.
 - `docs/disconnected.md:116-124` "cut the cord" is manual and optional;
   default `kind: nat` still allows guest egress (risk #8). "Disconnected"
   describes image sourcing, not a network air gap, until the operator flips
   the kind.
 
 Threats with no mitigation (ranked): risks #1, #2, #4 (BGP/NFS/registry
-auth), #3, #6, #7 above. Single point of failure: the **operator shell +
+auth), #3, #6, #7, #10, #11 above. Single point of failure: the **operator shell +
 libvirt socket** carries every high-impact threat in the model — there is no
 second control behind it, by lab design. Second SPOF: sushy's unauthenticated
 listener is the one control (bind) carrying B2 entirely; host firewall is
@@ -319,6 +335,21 @@ outside this repo.
   sourcing; the manual `isolated` flip in `docs/disconnected.md` is the only
   control and is easy to omit in a rebuild.
 
+- **Quota bypass / cluster-wide destruction:** an operator (or kubeconfig
+  holder) sets huge `memory_mib`/`vcpus`/disks in `all.yml` (no host-RAM
+  gate in `validate.yml`/`setup.yml`); `make down` / `cleanup.yml`
+  destroys every domain in the derived topology in one command.
+  Enabling path: `ansible/lifecycle/setup.yml`/`cleanup.yml` ->
+  `domain.xml.j2`.
+- **Data scraping via libvirt group:** any local user in the libvirt
+  group can `virsh dumpxml`/attach to any guest console; `creds.sh`
+  prints kubeadmin password to stdout for anyone who can run it.
+  Enabling path: `scripts/lib.sh:75-91`; `scripts/creds.sh:29`.
+- **Trust in client-side enforcement / arbitrary Redfish media:** BMC
+  actions trust caller-supplied `iso_base_url`/bootdev and sushy does
+  not verify fetched images (`VMEDIA_VERIFY_SSL = False`); any
+  in-cluster caller reaching Redfish can boot arbitrary media.
+
 ## Response readiness (note only)
 
 - **Audit trail:** no repo-managed audit logging for sushy Redfish calls,
@@ -327,10 +358,12 @@ outside this repo.
   CSR approvals (stdout `log` lines in `approve-csrs.sh` only). HAProxy logs
   to stdout (`haproxy.cfg.j2:12`). An investigator has host journals for
   systemd/docker if the operator preserved them; the repo itself keeps none.
-- **Disclosure path:** no `SECURITY.md` existed before this pass (see
-  `SECURITY.md` companion file). Supported versions: none declared; tags
+- **Disclosure path:** `SECURITY.md` (repo root) is the disclosure
+  entry point. No dedicated security contact, embargo process, or
+  response/fix timeline is documented there or here; do not invent
+  one. Supported versions: none declared; tags `v1.0.0`-`v1.3.0` exist
+  but no support window is documented anywhere in code or docs.
   `v1.0.0`–`v1.3.0` exist but no support window is documented anywhere in
-  code or docs. Do not invent one here.
 - **Report→fix path:** undocumented. The only process artifacts are
   `git log` subjects and the lint gate; there is no documented triage,
   embargo, or release path for a security fix. Recorded as a gap, not

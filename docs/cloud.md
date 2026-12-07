@@ -1,6 +1,6 @@
 # Running on a cloud VM (AWS / GCP / Azure)
 
-<sub>[Home](../README.md) · [Architecture](architecture.md) · [Requirements](requirements.md) · [IPI vs agent](ipi-vs-agent.md) · [Fidelity](fidelity.md) · [Disconnected](disconnected.md) · [Variables](variables.md) · [Examples](examples.md) · [Memory](memory-optimization.md) · [Virtualization](virtualization.md) · [Resilience](resilience.md) · **Cloud** · [Troubleshooting](troubleshooting.md)</sub>
+<sub>[Home](../README.md) · [Architecture](architecture.md) · [Requirements](requirements.md) · [IPI vs agent](ipi-vs-agent.md) · [Fidelity](fidelity.md) · [Disconnected](disconnected.md) · [Variables](variables.md) · [Examples](examples.md) · [Memory](memory-optimization.md) · [Virtualization](virtualization.md) · [Resilience](resilience.md) · **Cloud** · [Troubleshooting](troubleshooting.md) · [Threat model](THREAT_MODEL.md)</sub>
 
 The whole lab runs **inside one Linux host** as nested KVM guests, so it ports to a
 single big cloud VM unchanged. The only hard requirement the cloud adds is **nested

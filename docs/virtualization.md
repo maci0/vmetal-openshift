@@ -47,7 +47,7 @@ make nfs-down CLUSTER=cluster0
   docker run -d --name vmetal-nfs-cluster0 --network host --privileged \
     -v "$PWD/build/nfs-export/cluster0:/data/nfs" \
     -e NFS_EXPORT_0="/data/nfs *(rw,sync,no_subtree_check,no_root_squash)" \
-    docker.io/janeczku/nfs-ganesha:latest
+    docker.io/janeczku/nfs-ganesha@sha256:17fe1813fd20d9fdfa497a26c8a2e39dd49748cd39dbb0559df7627d9bcf4c53
   oc create namespace openshift-storage                    # the playbook creates + labels this
   oc label ns openshift-storage pod-security.kubernetes.io/enforce=privileged --overwrite
   oc apply -f clusters/cluster0/nfs-ganesha.yaml           # provisioner + nfs-rwx SC

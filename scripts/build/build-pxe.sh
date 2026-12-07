@@ -24,7 +24,8 @@ CLUSTER_DIR="$ROOT/clusters/$CLUSTER"
 BUILD="$ROOT/build"
 # Port comes from topology (pxe_http_port) after dump_topology; env HTTP_PORT overrides.
 HTTP_PORT="${HTTP_PORT:-}"
-IPXE_IMAGE="${IPXE_IMAGE:-fedora:42}"
+# Pinned version+digest (was floating `fedora:latest`); bump deliberately.
+IPXE_IMAGE="${IPXE_IMAGE:-docker.io/library/fedora:42@sha256:99e203b80b1c3d8f7e161ec10a68fd02b081ef83a3963553e513c82846b97814}"
 ARCH="${ARCH:-x86_64}"
 
 resolve_ansible

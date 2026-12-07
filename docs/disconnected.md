@@ -75,8 +75,11 @@ docker run -d --name vmetal-mirror --network host \
   -e REGISTRY_HTTP_ADDR=0.0.0.0:5000 \
   -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/cert.pem \
   -e REGISTRY_HTTP_TLS_KEY=/certs/key.pem \
-  docker.io/library/registry:2
+  docker.io/library/registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
 ```
+
+(This snippet mirrors `scripts/mirror.sh`; prefer `make mirror` so the pin and
+TLS cert generation stay in one place.)
 
 **c. The mirror** itself, using your pull secret for quay.io (`--insecure` skips
 TLS verify against the self-signed registry):

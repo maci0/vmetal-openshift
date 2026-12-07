@@ -14,7 +14,8 @@
   vars:
     cluster: cluster0
     appliance_action: up
-    image: docker.io/library/haproxy:lts
+    # Pinned version+digest (was floating `lts`): bump deliberately, then `make lint`.
+    image: docker.io/library/haproxy:3.2.9@sha256:7eb80a6c4555dd64fd5b01c078b33637b1af1871d636570624ef0b079857527e
     container_name: "vmetal-haproxy-{{ cluster }}"
     cfg: "{{ playbook_dir }}/../../clusters/{{ cluster }}/haproxy.cfg"
 

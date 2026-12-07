@@ -16,7 +16,9 @@
     cluster: cluster0
     appliance_action: up
     container_name: "vmetal-nfs-{{ cluster }}"
-    image: docker.io/janeczku/nfs-ganesha:latest
+    # Only published tag is `latest` (2017 build); pin by digest so a re-push
+    # cannot silently change the appliance. Bump deliberately.
+    image: docker.io/janeczku/nfs-ganesha@sha256:17fe1813fd20d9fdfa497a26c8a2e39dd49748cd39dbb0559df7627d9bcf4c53
     export_dir: "{{ playbook_dir }}/../../build/nfs-export/{{ cluster }}"
     dir: "{{ playbook_dir }}/../../clusters/{{ cluster }}"
     kubeconfig: "{{ playbook_dir }}/../../clusters/{{ cluster }}/auth/kubeconfig"

@@ -32,7 +32,8 @@ SECS="${BENCH_SECS:-60}"; KSM_SETTLE="${KSM_SETTLE:-90}"
 REPS="${BENCH_REPS:-1}"; ALLOW_UNCONVERGED="${BENCH_ALLOW_UNCONVERGED:-0}"
 [[ "$REPS" =~ ^[0-9]+$ && "$REPS" -ge 1 ]] || die "BENCH_REPS must be a positive integer"
 SQUEEZE_PCT="${SQUEEZE_PCT:-55}"
-STRESS_IMG="${STRESS_IMG:-registry.access.redhat.com/ubi9/ubi:latest}"
+# Pinned version+digest (was floating `latest`); bump deliberately.
+STRESS_IMG="${STRESS_IMG:-registry.access.redhat.com/ubi9/ubi:9.7@sha256:e9a31af6530caffa3551f266c51a0d43b602e8f76a0dc12826dbeebceb487c92}"
 NS=vmetal-bench
 ZDEV=/dev/zram0; ZSYS=/sys/block/zram0
 

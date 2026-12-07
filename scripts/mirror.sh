@@ -90,12 +90,13 @@ if ! grep -qx "$NAME" < <("$ENGINE" ps --filter "name=^/${NAME}$" --filter statu
   mkdir -p "$DATA"
   "$ENGINE" rm -f "$NAME" >/dev/null 2>&1 || true
   log "Starting mirror registry ($REG)"
+  # Pinned version+digest (was floating `registry:2`); bump deliberately.
   "$ENGINE" run -d --name "$NAME" --restart unless-stopped --network host \
     -v "$DATA:/var/lib/registry:Z" -v "$CERTS:/certs:ro,Z" \
     -e "REGISTRY_HTTP_ADDR=0.0.0.0:${PORT}" \
     -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/cert.pem \
     -e REGISTRY_HTTP_TLS_KEY=/certs/key.pem \
-    docker.io/library/registry:2 >/dev/null
+    docker.io/library/registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373 >/dev/null
   sleep 2
 fi
 # The registry binds 0.0.0.0, so it is reachable on localhost from the host always,

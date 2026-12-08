@@ -5,7 +5,7 @@ line-length = 100
 
 [tool.ruff]
 line-length = 100
-# .python-version pins 3.12; keep ruff/mypy on the interpreter CI actually runs.
+# .python-version pins 3.12; keep ruff/ty on the interpreter CI actually runs.
 target-version = "py312"
 
 [tool.ruff.lint]
@@ -18,12 +18,11 @@ select = [
 # Checked-in CLI helpers: print() is their output channel, S101 guards self-checks.
 per-file-ignores = { "tools/**.py" = ["T201", "S101"], "tests/**.py" = ["T201"] }
 
-[tool.mypy]
-python_version = "3.12"
-strict = true
-files = ["tools", "tests"]
+[tool.ty.environment]
+python-version = "3.12"
 
-# matplotlib ships no stubs.
-[[tool.mypy.overrides]]
-module = "matplotlib.*"
-ignore_missing_imports = true
+[tool.ty.src]
+include = ["tools", "tests"]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["matplotlib", "matplotlib.**"]

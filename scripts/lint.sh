@@ -2,7 +2,7 @@
 # Offline checks: no libvirt, no root. Safe to run in CI.
 #   * ansible syntax-check (all playbooks)
 #   * yamllint / ansible-lint / shellcheck (missing analyzer = failure, never a silent skip)
-#   * ruff + black + mypy over tools/ and tests/
+#   * ruff + black + ty over tools/ and tests/
 #   * offline template render + XML validation
 #   * render install/agent configs + YAML parse
 set -euo pipefail
@@ -42,13 +42,13 @@ command -v shellcheck >/dev/null 2>&1 || { echo "shellcheck not installed" >&2; 
 shellcheck -S style scripts/*.sh scripts/*/*.sh hooks/qemu tools/render-diagrams.sh
 pass "shell clean"
 
-echo "== python (ruff / black / mypy) =="
-command -v uv >/dev/null 2>&1 || { echo "uv not installed (https://astral.sh/uv); ruff/black/mypy not run" >&2; exit 1; }
-# black==26.12.0 is pinned in requirements-dev.txt; ruff/mypy pinned here
+echo "== python (ruff / black / ty) =="
+command -v uv >/dev/null 2>&1 || { echo "uv not installed (https://astral.sh/uv); ruff/black/ty not run" >&2; exit 1; }
+# black==26.12.0 is pinned in requirements-dev.txt; ruff/ty pinned here
 # (uv resolves them). PYTHONHASHSEED/LC_ALL set in lib.sh.
 uvx --from ruff==0.16.4 ruff check tools tests
 uvx --from black==26.12.0 black --check --quiet tools tests
-uvx --with pyyaml --with jinja2 --with types-PyYAML --from mypy==2.1.0 mypy
+uvx --with pyyaml --with jinja2 --with types-PyYAML ty@1.3.0 check
 pass "python clean"
 
 echo "== render + xmllint =="

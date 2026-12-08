@@ -381,7 +381,7 @@ and KSM gets nothing, run `make bench-zram` (host-side, no cluster). See
 ## 🧪 Tests
 
 ```bash
-make lint            # offline, CI-safe: syntax-check, ansible-lint, yamllint, shellcheck, ruff/black/mypy, render, config parse
+make lint            # offline, CI-safe: syntax-check, ansible-lint, yamllint, shellcheck, ruff/black/ty, render, config parse
 make e2e             # live: provision, assert nets/domains/NIC bonding/DNS/Redfish, teardown
 make bench           # memory/perf matrix: baseline / KSM / zram / KSM+zram
 KEEP=1 scripts/e2e.sh
@@ -408,7 +408,7 @@ ansible/                  see ansible/README.md for the full map
 hooks/                    qemu (libvirt hook, installed by day2/optimize.yml)
 tests/                    render_check (template + XML), parse_configs, examples_drift
 docs/                     architecture, requirements, ipi-vs-agent, fidelity, disconnected, variables, examples, memory-optimization, virtualization, resilience, cloud, threat model, troubleshooting
-pyproject.toml            ruff / black / mypy config for tools/ and tests/
+pyproject.toml            ruff / black / ty config for tools/ and tests/
 .scratch/                 temp files and run logs (git-ignored)
 ```
 

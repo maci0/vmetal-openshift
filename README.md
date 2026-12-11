@@ -1,6 +1,11 @@
 <div align="center">
 
-# vmetal-openshift
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo-light.svg" alt="vmetal-openshift" width="460">
+  </picture>
+</h1>
 
 **Virtual baremetal OpenShift, on a single KVM host.**
 
